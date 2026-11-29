@@ -1,17 +1,22 @@
 <div align="center">
 
+<img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png" width="84" alt="Status Bar Lyric icon">
+
 # 🎵 Status Bar Lyric
 
-### Synced lyrics, right in your Android status bar.
+### Synced & word-by-word karaoke lyrics, right in your Android status bar.
 
-An **LSPosed module** for **Android 16** that shows the line you're listening to, in time with the music, in place of the clock. No companion app, no notification access, no background service.
+An **Xposed / LSPosed module** built for **Android 16+** (`minSdk 30`, `targetSdk 36`) that replaces the status bar clock with live synced lyrics while music plays. Works directly with **Spotify**, **YouTube Music**, and **YouTube Music ReVanced** — **no companion app, no notification access, and no background service**.
 
 [![Latest release](https://img.shields.io/github/v/release/afrizz19/io.github.afrizz19.statusbarlyric?style=for-the-badge&color=1db954)](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/afrizz19/io.github.afrizz19.statusbarlyric/total?style=for-the-badge&color=2ea44f)](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/afrizz19/io.github.afrizz19.statusbarlyric/build.yml?branch=master&style=for-the-badge)](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/actions/workflows/build.yml)
+[![Android 16+ (API 30+)](https://img.shields.io/badge/Android-16%2B%20%28API%2030%2B%29-3ddc84?style=for-the-badge&logo=android&logoColor=white)](#-requirements)
+[![LSPosed Repo](https://img.shields.io/badge/LSPosed-Repo-blue?style=for-the-badge)](https://github.com/Xposed-Modules-Repo/io.github.afrizz19.statusbarlyric)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue?style=for-the-badge)](#-license)
-[![Android 16](https://img.shields.io/badge/Android-16-3ddc84?style=for-the-badge&logo=android&logoColor=white)](#-requirements)
 [![Issues](https://img.shields.io/github/issues/afrizz19/io.github.afrizz19.statusbarlyric?style=for-the-badge)](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/issues)
 
-[**⬇️ Download**](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/releases/latest) · [**🛠 Setup**](#-setup) · [**🐛 Report a bug**](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/issues/new) · [**💡 Request a feature**](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/issues/new)
+[**⬇️ Download**](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/releases/latest) · [**📦 Xposed Repo**](https://github.com/Xposed-Modules-Repo/io.github.afrizz19.statusbarlyric) · [**✨ Features**](#-features) · [**🛠 Setup**](#-setup) · [**🐛 Report a bug**](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/issues/new) · [**💡 Request a feature**](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/issues/new)
 
 <!-- Add a screenshot or GIF here, it is the best way to attract people:
 <img src="docs/preview.gif" width="600" alt="Status Bar Lyric preview"> -->
@@ -33,51 +38,55 @@ This project is **still under active development**. Things may break, some ROMs 
 
 > **Tip:** when reporting a bug, attach your LSPosed log and say which player you used (Spotify, YouTube Music, or ReVanced). It makes fixing it much faster.
 
-Pull requests are welcome too. ⭐ Star the repo if you like it, it helps other people find it.
+Pull requests are welcome too. ⭐ Star the repo if you like it — it helps other people find it!
 
 ---
 
 ## ✨ Features
 
-|                                                  |                                                                 |
-| ------------------------------------------------ | --------------------------------------------------------------- |
-| 🎤 **Synced lyrics**                             | The active line replaces the clock while it's showing           |
-| 🎼 **Line or karaoke mode**                      | Highlight each word as it's sung, with an optional smooth sweep |
-| 🎧 **Spotify, YouTube Music, YT Music ReVanced** | Reads the media session directly                                |
-| 📐 **Two-row or marquee layout**                 | Split long lines evenly or scroll horizontally, with custom max width |
-| 🎞 **Animated transitions**                      | Lines fade out upward and back in from below                    |
-| 🎨 **Fully styleable**                           | Colour, shadow and outline with a live preview                  |
-| ⏱ **Sync offset**                                | ±1500 ms to compensate for Bluetooth latency                    |
-| ⚡ **Live changes**                              | No reboot and no SystemUI restart                               |
+|                                                  |                                                                                   |
+| ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| 🎤 **Synced lyrics**                             | Replaces the status bar clock while a line is active and restores it when stopped |
+| 🎼 **Line or karaoke mode**                      | Per-word karaoke highlighting with an optional frame-rate **Smooth sweep**        |
+| 🎧 **Spotify, YouTube Music, YT Music ReVanced** | Reads active `MediaSession` metadata directly inside SystemUI                     |
+| 📐 **Two-row or marquee layout**                 | Balanced two-row word wrap or smooth horizontal **Marquee long lines** scrolling  |
+| ↔️ **Custom max width**                          | Adjustable **20 %–80 %** screen width cap for Dynamic Islands & camera cutouts    |
+| 🎞 **Animated transitions**                      | Lines cross-fade upward and slide in smoothly from below (160 ms)                 |
+| 🎨 **Fully styleable**                           | Clock-following or custom `#RRGGBB` / `#AARRGGBB` colour, shadow, outline & preview |
+| ⏱ **Sync offset**                                | ±1500 ms (50 ms steps) to compensate for Bluetooth or audio pipeline latency      |
+| ⚡ **Live changes**                              | Settings apply within 1 second — no reboot and no SystemUI restart                |
 
 ---
 
 ## 📋 Requirements
 
-- A **rooted** device with **LSPosed** (developed on KernelSU + zygisk_lsposed)
-- **Android 16** (`minSdk 30`, `targetSdk 36`)
+- A **rooted** Android device with **LSPosed** (`xposedminversion 93`; developed on KernelSU + `zygisk_lsposed`)
+- **Android 16** recommended (`minSdk 30` / Android 11+, `targetSdk 36`)
+- A supported player: **Spotify**, **YouTube Music**, or **YouTube Music ReVanced**
 
-That's it. No SuperLyric and no separate renderer app.
+That's it. No SuperLyric, no notification listener permission, and no separate renderer app.
 
 ---
 
 ## 🛠 Setup
 
-1. **Download** the APK from [Releases](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/releases/latest) and install it (or [build it yourself](#-building)).
-2. Open **LSPosed → Modules → Status Bar Lyric**, enable it, and tick **System UI** in its scope.
-3. **Reboot** (or restart SystemUI).
-4. **Open the app once** so the settings file is created, then play a song in Spotify or YouTube Music.
+1. **Download & install the APK** from [GitHub Releases](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/releases/latest) or via LSPosed Manager's **Repository** tab ([Xposed-Modules-Repo](https://github.com/Xposed-Modules-Repo/io.github.afrizz19.statusbarlyric)).
+2. Open **LSPosed → Modules → Status Bar Lyric**, enable the module, and make sure **System UI** (`com.android.systemui`) is ticked in its scope.
+3. **Reboot** (or soft-restart SystemUI) so the hook loads.
+4. **Open the Status Bar Lyric app once** (this creates the `xposedsharedprefs` settings file and verifies activation), then play a song in Spotify, YouTube Music, or YT Music ReVanced.
+
+> **Updating between sources:** Android requires matching signatures for in-place updates. Stick with releases from the same channel/signing key (or uninstall before switching).
 
 <details>
 <summary><b>Using your own lyrics API mirror</b></summary>
 
-The default base URL is `https://api.lrcmux.dev`. To override it without touching code, add this to `local.properties`:
+The default base URL is `https://api.lrcmux.dev`. To override it at build time without touching code, add this to `local.properties`:
 
 ```properties
 lrcmuxBaseUrl=https://your-lrcmux-mirror.example.com
 ```
 
-The app calls `{base}/get?artist=<artist>&title=<title>&level=word&format=json`.
+The client calls `{base}/get?artist=<artist>&title=<title>&level=word&format=json` (plus optional `album` and `duration` parameters).
 
 </details>
 
@@ -85,7 +94,7 @@ The app calls `{base}/get?artist=<artist>&title=<title>&level=word&format=json`.
 
 ## ⚙️ How it works
 
-Everything runs **inside the SystemUI process**. SystemUI already holds `MEDIA_CONTENT_CONTROL` and `INTERNET`, so the module can read any app's media session **without notification-listener access** and fetch lyrics directly.
+Everything runs **inside the SystemUI process**. SystemUI already holds `MEDIA_CONTENT_CONTROL` and `INTERNET`, so the module can read active media sessions **without notification-listener access** and fetch lyrics directly.
 
 ```
                     ┌──────────────────────── SystemUI process ────────────────────────┐
@@ -96,20 +105,22 @@ Everything runs **inside the SystemUI process**. SystemUI already holds `MEDIA_C
                     └──────────────────────────────────────────────────────────────────┘
 ```
 
-1. `SystemUiLyricHook` hooks `Clock.onAttachedToWindow` and injects a lyric `TextView` next to the status bar clock.
-2. `LyricController` ticks every 300 ms; `MediaSessionReader` reads title, artist, duration, position and play state.
-3. On a track change, lyrics are fetched from the lrcmux API on a background thread (line and word timing when available).
-4. `LyricSyncEngine` binary-searches the active line for the current playback position.
-5. The line is drawn in the status bar. The clock is hidden while a lyric shows and restored when playback stops.
+1. `SystemUiLyricHook` hooks `Clock.onAttachedToWindow` and injects a `LyricView` next to the status bar `clock`.
+2. `LyricController` ticks every **100 ms** while `MediaSessionReader` polls the active media session every **500 ms** (reading title, artist, album, duration, position, speed, and play state).
+3. On a track change, lyrics are fetched from lrcmux on a background thread (line and word timings when available).
+4. `LyricSyncEngine` binary-searches the active line for the current extrapolated playback position.
+5. The line is rendered in place of the clock, and the clock returns automatically once playback pauses or stops.
 
 <details>
-<summary><b>🎨 Rendering details</b></summary>
+<summary><b>🎨 Rendering & layout details</b></summary>
 
-- **Line / per-word (karaoke) mode.** In word mode the sung part is drawn in the lyric colour and the rest is dimmed. `WordProgressResolver` turns the playback position into a fractional character offset that clips the highlight. Tracks with only line timing fall back to a plain line.
-- **Bilingual lyrics.** `TranslationFilter` drops interleaved Chinese translation lines that some sources return, so the lyric doesn't flicker between lines.
-- **Animated transitions.** Each new line fades out upward, swaps, and fades back in from below (160 ms).
-- **Two rows or marquee on overflow.** By default, lines that don't fit are split at the word boundary that makes the rows most even, at the clock's own text size (shrinking only if two full-size rows wouldn't fit, and ellipsizing if even two rows overflow). With **Marquee long lines** enabled, overflowing lines stay single-row and scroll smoothly to the left instead.
-- Max width defaults to **62 %** of the screen (configurable from **20 %** to **80 %** to avoid Dynamic Islands or punch-holes) so status bar icons are never pushed off.
+- **Line / per-word (karaoke) mode:** In word mode (`Per-word (karaoke)`), the sung portion draws in the lyric colour while the unsung portion draws in a dimmed alpha (default `0.45`, adjustable `0.1–0.9`) or explicit colour. `WordProgressResolver` converts playback position into a fractional character offset that clips the highlight. Enabling **Smooth sweep** interpolates frame-by-frame at display refresh rate between ticks. Tracks without word timings fall back cleanly to plain line rendering.
+- **Bilingual lyrics:** `TranslationFilter` strips interleaved Chinese translation lines returned by some sources so status bar text doesn't flicker between languages.
+- **Animated transitions:** Line changes cross-fade upward and slide in from below (160 ms fade, 5 dp slide).
+- **Two rows or marquee on overflow:**
+  - By default, overflowing lines split at the word boundary (`balancedSplit`) that keeps the two rows most balanced at the clock's text size (scaling down only if two rows wouldn't fit the status bar height, and ellipsizing if even two rows overflow).
+  - With **Marquee long lines** enabled, overflowing lines stay single-row with horizontal edge fade and scroll smoothly to the left (`40 dp/s`).
+- **Max width (20 %–80 %, default 62 %):** Caps width as a percentage of screen width so lyrics avoid Dynamic Islands, camera punch-holes, or clipping status bar icons.
 
 </details>
 
@@ -118,21 +129,21 @@ Everything runs **inside the SystemUI process**. SystemUI already holds `MEDIA_C
 
 Playback position is extrapolated from the media session's last `PlaybackState` sample. Two things get in the way, and both are handled:
 
-- **Apps that lie about the position.** YouTube Music (including ReVanced) republishes `position=0` mid-song while moving `lastPositionUpdateTime` to _now_. Taken at face value, the lyric would jump back to an early line. `MediaSessionReader` keeps its own anchor and rejects a "back at zero" report when playback never stopped. A genuine backwards seek reports where it landed, so it's still honoured.
-- **Everything else that adds delay** (Bluetooth latency, late sampling). It can't be measured from outside, so there's a **Sync offset** slider (±1500 ms). Positive shows lines earlier. Bluetooth headphones usually want **+150 to +300 ms**.
+- **Apps that lie about the position:** YouTube Music (including ReVanced) sometimes republishes `position=0` mid-song while moving `lastPositionUpdateTime` to _now_. Taken at face value, the lyric would jump back to an early line. `MediaSessionReader` keeps its own anchor and ignores near-zero (`<= 1500 ms`) reports once playback is already past `5000 ms`. A genuine backwards seek reports where it landed, so it's still honoured.
+- **Audio & Bluetooth latency:** External delay can't be measured inside SystemUI, so there's a **Sync offset** slider (**−1500 ms to +1500 ms** in 50 ms steps). Positive values show lines earlier; Bluetooth headphones typically need **+150 to +300 ms**.
 
-The active line is re-evaluated every 100 ms. The media session is only polled every 500 ms (it's a binder call), and the cached snapshot extrapolates in between. `PlaybackState.speed` is honoured, so non-1× playback doesn't drift.
+`LyricController` re-evaluates the active line every **100 ms**, polls the media binder every **500 ms**, and honours `PlaybackState.playbackSpeed` so speed changes don't drift.
 
 </details>
 
 <details>
 <summary><b>🖌 Colour, shadow and outline</b></summary>
 
-- **Colour**: 10 presets, a `#RRGGBB` field, or "follow the clock colour" (default, tracks light/dark status bars).
-- **Shadow**: on/off, colour, blur radius, and X/Y offset (dp).
-- **Outline**: on/off, colour and thickness (dp). Drawn as a stroked pass under the fill pass, which is handy over busy wallpapers on a transparent status bar.
+- **Colour:** **Follow the clock colour** (default — tracks light/dark status bar icons), 10 preset swatches, or a custom `#RGB` / `#RRGGBB` / `#AARRGGBB` field, shown in a live status bar preview strip.
+- **Shadow:** Toggle, custom colour, blur radius (dp), and X/Y offset (dp).
+- **Outline:** Toggle, custom colour, and stroke thickness (dp), drawn beneath the fill pass for legibility over busy wallpapers.
 
-Settings live in a shared preference file that LSPosed makes world-readable (`xposedsharedprefs`), read inside SystemUI with `XSharedPreferences` at most once a second, so **changes apply live**. Opening the app once creates the file.
+Settings are stored via LSPosed's `xposedsharedprefs` (`lyric_settings`) and checked by `HookPrefs` at most once per second, so **changes apply live** without restarting SystemUI.
 
 </details>
 
@@ -140,15 +151,15 @@ Settings live in a shared preference file that LSPosed makes world-readable (`xp
 
 ## 🔨 Building
 
-Prerequisites: **JDK 21** and the Android SDK with **API 36**. Make sure `local.properties` has a correct `sdk.dir`.
+Prerequisites: **JDK 21** and the Android SDK with **API 36**. Ensure `local.properties` points to a valid `sdk.dir`.
 
 ```bash
 ./gradlew assembleDebug        # debug APK
 ./gradlew assembleRelease      # release APK
-./gradlew testDebugUnitTest    # unit tests (sync engine, word timing)
+./gradlew testDebugUnitTest    # unit tests (API parser, sync engine, prefs, word timing)
 ```
 
-APK output: `app/build/outputs/apk/<variant>/StatusBarLyric16-<ver>-<variant>.apk`
+Local APK output: `app/build/outputs/apk/<variant>/StatusBarLyric16-<versionName>(<versionCode>)-<variant>.apk` (e.g. `StatusBarLyric16-1.1.0(2)-release.apk`; GitHub Releases normalizes parentheses to dots).
 
 <details>
 <summary><b>Signing and publishing a release</b></summary>
@@ -156,7 +167,7 @@ APK output: `app/build/outputs/apk/<variant>/StatusBarLyric16-<ver>-<variant>.ap
 Without a keystore, `assembleRelease` signs with the debug key. To use your own, add this to `local.properties` (git-ignored):
 
 ```properties
-androidStoreFile=C:/path/to/keystore.jks
+androidStoreFile=/path/to/keystore.jks
 androidStorePassword=...
 androidKeyAlias=...
 androidKeyPassword=...
@@ -172,38 +183,42 @@ androidKeyPassword=...
 
 ```
 app/src/main/kotlin/io/github/afrizz19/statusbarlyric/
-├── xposed/   SystemUiLyricHook.kt   LSPosed entry; injects the lyric view
-│             LyricController.kt     tick loop: read → fetch → render
-│             LyricView.kt           the status bar view, styled from the clock
-│             HookPrefs.kt           reads settings inside SystemUI (XSharedPreferences)
-├── api/      LrcMuxApiClient.kt     HttpURLConnection + org.json (no OkHttp)
-│             LyricsRepository.kt
-│             LyricsModels.kt
-│             TranslationFilter.kt   strips interleaved translation lines
-├── media/    MediaSessionReader.kt, TrackInfo.kt
-├── prefs/    LyricPrefs.kt          shared settings (Style, presets, hex parsing)
-├── sync/     LyricSyncEngine.kt, WordProgressResolver.kt, WordTimingSynthesizer.kt
-└── ui/       MainActivity.kt        setup screen + style settings
+├── xposed/   SystemUiLyricHook.kt     LSPosed entry; hooks SystemUI Clock & injects LyricView
+│             LyricController.kt       100 ms tick / 500 ms session poll: read → fetch → render
+│             LyricView.kt             Status bar TextView (fade/slide, 2-row/marquee, karaoke)
+│             HookPrefs.kt             Reads XSharedPreferences inside SystemUI (1 s throttle)
+├── api/      LrcMuxApiClient.kt       HttpURLConnection + org.json client (no OkHttp)
+│             LyricsRepository.kt      Applies TranslationFilter on fetched results
+│             LyricsModels.kt          Data models (LyricsResult, SyncedLine, TimedWord)
+│             TranslationFilter.kt     Strips interleaved Chinese translation lines
+├── media/    MediaSessionReader.kt    Active MediaSession reader with bogus-rewind protection
+│             TrackInfo.kt             Track snapshot, speed extrapolation & supported packages
+├── prefs/    LyricPrefs.kt            Shared settings model, defaults, clamp helpers & hex parser
+├── sync/     LyricSyncEngine.kt       Binary-search active line lookup
+│             WordProgressResolver.kt  Per-word fractional character offset & smooth interpolation
+│             WordTimingSynthesizer.kt Heuristic character-weighted word timings (unused at runtime)
+└── ui/       MainActivity.kt          Jetpack Compose setup, live preview & style settings UI
 ```
 
-> **Why no OkHttp / kotlinx-serialization?** The networking code is loaded into **SystemUI**, so it uses only framework classes (`HttpURLConnection`, `org.json`). That way no third-party library gets loaded into the system process. Please keep it that way in pull requests.
+> **Why no OkHttp / kotlinx-serialization?** Networking runs inside the **SystemUI** process, so runtime code uses only Android framework classes (`HttpURLConnection`, `org.json`) to avoid injecting third-party libraries into SystemUI. Please keep that rule in pull requests.
 
 ---
 
 ## ⚠️ Known limitations
 
-- **Position accuracy**: position is extrapolated between `PlaybackState` samples, assuming steady playback. Fine for line-level sync.
-- **Unsynced tracks**: if lrcmux returns nothing, or the track is instrumental, no lyric is shown (logged only).
-- **Word-level karaoke** needs word timings from lrcmux. Tracks without them show as a plain line. `WordTimingSynthesizer` can approximate word windows by character weight, but it is **not wired into the renderer yet**.
-- **ROM compatibility**: the hook looks for `Clock` in `com.android.systemui.statusbar.policy` and `.views`. Heavily customised ROMs may need another class added to `CLOCK_CLASSES`. [Open an issue](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/issues/new) with your ROM and I'll look into it.
-- **Legality**: make sure your lyrics API usage complies with the source's terms.
+- **Position accuracy:** Position is extrapolated between `PlaybackState` samples assuming steady playback speed. Accurate for line-level and most word-level sync.
+- **Unsynced tracks:** If lrcmux returns nothing, or the track is instrumental, no lyric is shown (logged only).
+- **Word-level karaoke** requires word timings from lrcmux. Tracks without them show as a plain line. `WordTimingSynthesizer` can approximate word windows by character weight, but it is **not wired into the renderer yet**.
+- **Supported players:** Currently scoped to Spotify, YouTube Music, and YouTube Music ReVanced (`TrackInfo.SUPPORTED_PACKAGES`).
+- **ROM compatibility:** The hook looks for `Clock` in `com.android.systemui.statusbar.policy` and `com.android.systemui.statusbar.views`. Heavily customized ROMs may need another class added to `CLOCK_CLASSES`. [Open an issue](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/issues/new) with your ROM and LSPosed log and I'll look into it.
+- **Legality:** Make sure your lyrics API usage complies with the source's terms.
 
 ---
 
 ## 🤝 Contributing
 
 1. Found a bug or have an idea? [Open an issue](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/issues/new).
-2. Want to fix it yourself? Fork the repo, make your change, run `./gradlew testDebugUnitTest`, and open a pull request.
+2. Want to fix it yourself? Fork the repo, create a branch, run `./gradlew testDebugUnitTest`, and open a pull request.
 
 ## 📄 License
 
