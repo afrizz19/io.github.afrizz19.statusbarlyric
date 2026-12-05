@@ -25,7 +25,7 @@ class MediaSessionReader(
         context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
 
     /**
-     * @return the most relevant supported track (prefers a playing session), or null
+     * @return the most relevant supported track (prefers a playing session with metadata), or null
      *         if no supported session is active or permission is missing.
      */
     fun readActiveTrack(): TrackInfo? {
@@ -40,20 +40,34 @@ class MediaSessionReader(
         val supported = controllers.filter { it.packageName in TrackInfo.SUPPORTED_PACKAGES }
         if (supported.isEmpty()) return null
 
-        // Prefer a controller that is actively playing; else the first supported one.
-        val chosen = supported.firstOrNull { it.isPlaying() } ?: supported.first()
+        // Prefer an actively playing controller that already has metadata; else the first
+        // supported controller with metadata.
+        val candidates = supported.filter { it.hasMetadataSafe() }
+        val chosen = candidates.firstOrNull { it.isPlayingSafe() }
+            ?: candidates.firstOrNull()
+            ?: return null
         return chosen.toTrackInfo()
     }
 
-    private fun MediaController.isPlaying(): Boolean =
+    private fun MediaController.hasMetadataSafe(): Boolean = try {
+        metadata != null
+    } catch (_: RuntimeException) {
+        false
+    }
+
+    private fun MediaController.isPlayingSafe(): Boolean = try {
         playbackState?.state == PlaybackState.STATE_PLAYING
+    } catch (_: RuntimeException) {
+        false
+    }
 
     private fun MediaController.toTrackInfo(): TrackInfo? {
-        val metadata = metadata ?: return null
-        val state = playbackState
+        val metadata = try { metadata } catch (_: RuntimeException) { return null } ?: return null
+        val state = try { playbackState } catch (_: RuntimeException) { null }
 
         val title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
         val artist = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            ?.takeIf { it.isNotBlank() }
             ?: metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
         val album = metadata.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty()
         val duration = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION)
@@ -61,13 +75,16 @@ class MediaSessionReader(
         if (title.isBlank()) return null
 
         val isPlaying = state?.state == PlaybackState.STATE_PLAYING
+        val speed = state?.playbackSpeed ?: 1f
+        val now = SystemClock.elapsedRealtime()
         val trackKey = "$packageName|${artist.trim()}|${title.trim()}"
-        val anchor = anchorFor(
+        val anchor = anchorTracker.anchorFor(
             trackKey = trackKey,
             reported = (state?.position ?: 0L).coerceAtLeast(0),
-            reportedAt = state?.lastPositionUpdateTime?.takeIf { it > 0 }
-                ?: SystemClock.elapsedRealtime(),
+            reportedAt = state?.lastPositionUpdateTime?.takeIf { it > 0 } ?: now,
             isPlaying = isPlaying,
+            speed = speed,
+            nowElapsed = now,
         )
 
         return TrackInfo(
@@ -79,11 +96,13 @@ class MediaSessionReader(
             positionMs = anchor.positionMs,
             isPlaying = isPlaying,
             positionSampledAt = anchor.sampledAt,
-            speed = state?.playbackSpeed ?: 1f,
+            speed = speed,
         )
     }
 
-    private class Anchor(val positionMs: Long, val sampledAt: Long)
+    private val anchorTracker = PositionAnchorTracker()
+
+    internal data class Anchor(val positionMs: Long, val sampledAt: Long)
 
     /**
      * Chooses the (position, sample time) pair to extrapolate from.
@@ -94,46 +113,56 @@ class MediaSessionReader(
      * jump backwards.
      *
      * The tell is specific: a position at (or next to) zero while we are already well
-     * into the song. Only that shape is rejected — a real backwards seek reports the
-     * position it actually landed on, so it is still honoured.
+     * into the song *and* past the initial track-transition settle window (in case a
+     * player updated `MediaMetadata` before resetting `PlaybackState.position` to 0).
      */
-    private fun anchorFor(
-        trackKey: String,
-        reported: Long,
-        reportedAt: Long,
-        isPlaying: Boolean,
-    ): Anchor {
-        val now = SystemClock.elapsedRealtime()
+    internal class PositionAnchorTracker {
+        private var anchorTrackKey: String? = null
+        private var anchorTrackFirstSeenAt = 0L
+        private var anchorPosition = 0L
+        private var anchorAt = 0L
 
-        if (trackKey != anchorTrackKey) {
-            anchorTrackKey = trackKey
-            anchorPosition = reported
-            anchorAt = reportedAt
-            return Anchor(reported, reportedAt)
+        fun anchorFor(
+            trackKey: String,
+            reported: Long,
+            reportedAt: Long,
+            isPlaying: Boolean,
+            speed: Float = 1f,
+            nowElapsed: Long,
+        ): Anchor {
+            if (trackKey != anchorTrackKey) {
+                anchorTrackKey = trackKey
+                anchorTrackFirstSeenAt = nowElapsed
+                anchorPosition = reported
+                anchorAt = reportedAt
+                return Anchor(reported, reportedAt)
+            }
+
+            val rate = if (speed > 0f) speed else 1f
+            val expected = if (isPlaying) {
+                anchorPosition + ((nowElapsed - anchorAt).coerceAtLeast(0) * rate).toLong()
+            } else {
+                anchorPosition
+            }
+
+            // Allow position=0 shortly after a track key change so a metadata-before-state
+            // update doesn't lock the new track onto the previous track's ending position.
+            val settled = (nowElapsed - anchorTrackFirstSeenAt) > TRACK_SETTLE_MS
+
+            // "Rewound to the very start" while playback never stopped and we were minutes in:
+            // that isn't a seek, it's a stale republish.
+            val bogus = settled &&
+                isPlaying &&
+                reported <= NEAR_ZERO_MS &&
+                expected > BOGUS_REWIND_MS
+
+            if (!bogus) {
+                anchorPosition = reported
+                anchorAt = reportedAt
+            }
+            return Anchor(anchorPosition, anchorAt)
         }
-
-        val expected = if (isPlaying) {
-            anchorPosition + (now - anchorAt).coerceAtLeast(0)
-        } else {
-            anchorPosition
-        }
-
-        // "Rewound to the very start" while playback never stopped and we were minutes in:
-        // that isn't a seek, it's a stale republish.
-        val bogus = isPlaying &&
-            reported <= NEAR_ZERO_MS &&
-            expected > BOGUS_REWIND_MS
-
-        if (!bogus) {
-            anchorPosition = reported
-            anchorAt = reportedAt
-        }
-        return Anchor(anchorPosition, anchorAt)
     }
-
-    private var anchorTrackKey: String? = null
-    private var anchorPosition = 0L
-    private var anchorAt = 0L
 
     companion object {
         private const val TAG = "MediaSessionReader"
@@ -143,5 +172,8 @@ class MediaSessionReader(
 
         /** How far into the track we must be before a jump to zero is treated as stale. */
         private const val BOGUS_REWIND_MS = 5000L
+
+        /** Grace period after a track change before treating position=0 as bogus. */
+        private const val TRACK_SETTLE_MS = 2500L
     }
 }

@@ -127,4 +127,64 @@ class LrcMuxParserTest {
         val result = LrcMuxApiClient.parse("not json at all")
         assertNull(result)
     }
+
+    @Test
+    fun `parse handles explicit json nulls without literal null text`() {
+        val body = """
+        {
+          "track": {},
+          "meta": { "level": "word", "source": { "id": null } },
+          "lines": [
+            { "text": null, "start": 500, "end": 1000, "words": null },
+            {
+              "text": "Valid line",
+              "start": 1000,
+              "end": null,
+              "words": [
+                { "text": "Valid ", "start": 1000, "end": 1500 },
+                { "text": null, "start": 1500, "end": 1700 },
+                { "text": "line", "start": 1700, "end": 2200 }
+              ]
+            }
+          ]
+        }
+        """.trimIndent()
+
+        val result = LrcMuxApiClient.parse(body)
+        assertNotNull(result)
+        assertNull(result!!.source)
+        assertEquals(1, result.lines.size)
+        val line = result.lines[0]
+        assertEquals("Valid line", line.text)
+        assertEquals(2200L, line.endMs)
+        assertEquals(2, line.words!!.size)
+    }
+
+    @Test
+    fun `parse normalizes embedded newlines while preserving word concatenation`() {
+        val body = """
+        {
+          "track": {},
+          "meta": { "level": "word" },
+          "lines": [
+            {
+              "text": "First\nSecond",
+              "start": 1000,
+              "end": 2000,
+              "words": [
+                { "text": "First\n", "start": 1000, "end": 1500 },
+                { "text": "Second", "start": 1500, "end": 2000 }
+              ]
+            }
+          ]
+        }
+        """.trimIndent()
+
+        val result = LrcMuxApiClient.parse(body)!!
+        assertEquals("First Second", result.lines[0].text)
+        assertEquals(
+            result.lines[0].text,
+            result.lines[0].words!!.joinToString("") { it.word }
+        )
+    }
 }

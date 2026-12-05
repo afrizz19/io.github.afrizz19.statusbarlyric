@@ -49,27 +49,6 @@ object HookPrefs {
     /** Everything that affects painting, or defaults if the file isn't readable yet. */
     fun style(nowMs: Long): LyricPrefs.Style {
         val prefs = current(nowMs) ?: return LyricPrefs.Style.DEFAULT
-        return LyricPrefs.Style(
-            textColor = prefs.getInt(LyricPrefs.KEY_TEXT_COLOR, LyricPrefs.FOLLOW_CLOCK),
-            shadowOn = prefs.getBoolean(LyricPrefs.KEY_SHADOW_ON, false),
-            shadowColor = prefs.getInt(LyricPrefs.KEY_SHADOW_COLOR, BLACK),
-            shadowRadiusDp = prefs.getFloat(LyricPrefs.KEY_SHADOW_RADIUS, LyricPrefs.DEF_SHADOW_RADIUS),
-            shadowDxDp = prefs.getFloat(LyricPrefs.KEY_SHADOW_DX, LyricPrefs.DEF_SHADOW_DX),
-            shadowDyDp = prefs.getFloat(LyricPrefs.KEY_SHADOW_DY, LyricPrefs.DEF_SHADOW_DY),
-            outlineOn = prefs.getBoolean(LyricPrefs.KEY_OUTLINE_ON, false),
-            outlineColor = prefs.getInt(LyricPrefs.KEY_OUTLINE_COLOR, BLACK),
-            outlineWidthDp = prefs.getFloat(LyricPrefs.KEY_OUTLINE_WIDTH, LyricPrefs.DEF_OUTLINE_WIDTH),
-            syncOffsetMs = prefs.getInt(LyricPrefs.KEY_SYNC_OFFSET, LyricPrefs.DEF_SYNC_OFFSET),
-            mode = prefs.getInt(LyricPrefs.KEY_LYRIC_MODE, LyricPrefs.MODE_LINE),
-            wordDimColor = prefs.getInt(LyricPrefs.KEY_WORD_DIM_COLOR, LyricPrefs.DERIVE_DIM),
-            wordDimAlpha = prefs.getFloat(LyricPrefs.KEY_WORD_DIM_ALPHA, LyricPrefs.DEF_WORD_DIM_ALPHA),
-            wordSmooth = prefs.getBoolean(LyricPrefs.KEY_WORD_SMOOTH, false),
-            maxWidthPercent = LyricPrefs.clampMaxWidthPercent(
-                prefs.getInt(LyricPrefs.KEY_MAX_WIDTH_PERCENT, LyricPrefs.DEF_MAX_WIDTH_PERCENT)
-            ),
-            marquee = prefs.getBoolean(LyricPrefs.KEY_MARQUEE, false),
-        )
+        return LyricPrefs.style(prefs)
     }
-
-    private val BLACK = 0xFF000000.toInt()
 }

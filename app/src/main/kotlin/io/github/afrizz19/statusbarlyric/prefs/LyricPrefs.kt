@@ -1,7 +1,10 @@
 package io.github.afrizz19.statusbarlyric.prefs
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
+import java.util.Locale
 
 /**
  * Settings shared between the config UI (this app's process) and the hook (SystemUI's
@@ -103,6 +106,7 @@ object LyricPrefs {
      * intercepts `MODE_WORLD_READABLE` for module apps; if it doesn't (module not
      * enabled yet), fall back so the UI still works — the hook just keeps its default.
      */
+    @SuppressLint("WorldReadableFiles")
     @Suppress("DEPRECATION")
     fun of(context: Context): SharedPreferences =
         (runCatching { context.getSharedPreferences(FILE, Context.MODE_WORLD_READABLE) }
@@ -119,7 +123,7 @@ object LyricPrefs {
         prefs.getInt(KEY_TEXT_COLOR, FOLLOW_CLOCK)
 
     fun setTextColor(prefs: SharedPreferences, color: Int) {
-        prefs.edit().putInt(KEY_TEXT_COLOR, color).apply()
+        prefs.edit { putInt(KEY_TEXT_COLOR, color) }
     }
 
     /**
@@ -208,29 +212,30 @@ object LyricPrefs {
     )
 
     fun save(prefs: SharedPreferences, style: Style) {
-        prefs.edit()
-            .putInt(KEY_TEXT_COLOR, style.textColor)
-            .putBoolean(KEY_SHADOW_ON, style.shadowOn)
-            .putInt(KEY_SHADOW_COLOR, style.shadowColor)
-            .putFloat(KEY_SHADOW_RADIUS, style.shadowRadiusDp)
-            .putFloat(KEY_SHADOW_DX, style.shadowDxDp)
-            .putFloat(KEY_SHADOW_DY, style.shadowDyDp)
-            .putBoolean(KEY_OUTLINE_ON, style.outlineOn)
-            .putInt(KEY_OUTLINE_COLOR, style.outlineColor)
-            .putFloat(KEY_OUTLINE_WIDTH, style.outlineWidthDp)
-            .putInt(KEY_SYNC_OFFSET, style.syncOffsetMs)
-            .putInt(KEY_LYRIC_MODE, style.mode)
-            .putInt(KEY_WORD_DIM_COLOR, style.wordDimColor)
-            .putFloat(KEY_WORD_DIM_ALPHA, style.wordDimAlpha)
-            .putBoolean(KEY_WORD_SMOOTH, style.wordSmooth)
-            .putInt(KEY_MAX_WIDTH_PERCENT, clampMaxWidthPercent(style.maxWidthPercent))
-            .putBoolean(KEY_MARQUEE, style.marquee)
-            .apply()
+        prefs.edit {
+            putInt(KEY_TEXT_COLOR, style.textColor)
+            putBoolean(KEY_SHADOW_ON, style.shadowOn)
+            putInt(KEY_SHADOW_COLOR, style.shadowColor)
+            putFloat(KEY_SHADOW_RADIUS, style.shadowRadiusDp)
+            putFloat(KEY_SHADOW_DX, style.shadowDxDp)
+            putFloat(KEY_SHADOW_DY, style.shadowDyDp)
+            putBoolean(KEY_OUTLINE_ON, style.outlineOn)
+            putInt(KEY_OUTLINE_COLOR, style.outlineColor)
+            putFloat(KEY_OUTLINE_WIDTH, style.outlineWidthDp)
+            putInt(KEY_SYNC_OFFSET, style.syncOffsetMs)
+            putInt(KEY_LYRIC_MODE, style.mode)
+            putInt(KEY_WORD_DIM_COLOR, style.wordDimColor)
+            putFloat(KEY_WORD_DIM_ALPHA, style.wordDimAlpha)
+            putBoolean(KEY_WORD_SMOOTH, style.wordSmooth)
+            putInt(KEY_MAX_WIDTH_PERCENT, clampMaxWidthPercent(style.maxWidthPercent))
+            putBoolean(KEY_MARQUEE, style.marquee)
+        }
     }
 
     /** Parses `#RGB`, `#RRGGBB` or `#AARRGGBB`; null if it isn't a colour. */
     fun parseHex(input: String): Int? {
         val hex = input.trim().removePrefix("#")
+        if (!hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
         val expanded = when (hex.length) {
             3 -> "FF" + hex.map { "$it$it" }.joinToString("")
             6 -> "FF$hex"
@@ -241,5 +246,5 @@ object LyricPrefs {
         return value.toInt()
     }
 
-    fun toHex(color: Int): String = String.format("#%08X", color)
+    fun toHex(color: Int): String = String.format(Locale.US, "#%08X", color)
 }

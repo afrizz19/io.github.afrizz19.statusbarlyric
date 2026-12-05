@@ -56,6 +56,17 @@ class LyricPrefsTest {
         assertEquals(LyricPrefs.MAX_WIDTH_PERCENT_MIN, LyricPrefs.style(prefs).maxWidthPercent)
     }
 
+    @Test
+    fun `parseHex accepts valid formats and rejects signed or invalid input`() {
+        assertEquals(0xFFFFFFFF.toInt(), LyricPrefs.parseHex("#fff"))
+        assertEquals(0xFF448AFF.toInt(), LyricPrefs.parseHex("#448AFF"))
+        assertEquals(0x80112233.toInt(), LyricPrefs.parseHex("#80112233"))
+        assertEquals(null, LyricPrefs.parseHex("-1234567"))
+        assertEquals(null, LyricPrefs.parseHex("+1234567"))
+        assertEquals(null, LyricPrefs.parseHex("#12"))
+        assertEquals(null, LyricPrefs.parseHex("#GGGGGG"))
+    }
+
     private class InMemorySharedPreferences : SharedPreferences {
         private val data = mutableMapOf<String, Any?>()
 

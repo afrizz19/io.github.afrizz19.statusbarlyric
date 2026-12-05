@@ -4,7 +4,6 @@
     <!-- Used by the config UI only. The hook runs inside SystemUI, which already
          holds INTERNET and MEDIA_CONTENT_CONTROL. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Needed to enumerate/query the target music apps on Android 11+. -->
     <queries>
@@ -27,7 +26,7 @@
             android:value="true" />
         <meta-data
             android:name="xposeddescription"
-            android:value="Shows synced lyrics in the status bar. Reads the track from YT Music/Spotify and fetches lyrics from your private API. Scope: System UI." />
+            android:value="Shows synced &amp; word-by-word karaoke lyrics in the status bar from Spotify and YouTube Music via lrcmux. Scope: System UI." />
         <!-- 93 = minimum for modern LSPosed. -->
         <meta-data
             android:name="xposedminversion"
