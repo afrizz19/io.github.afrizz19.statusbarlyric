@@ -118,6 +118,7 @@ private fun SetupScreen() {
         SyncSetting(style) { update(it) }
         ModeSetting(style) { update(it) }
         LayoutSetting(style) { update(it) }
+        LockScreenSetting(style) { update(it) }
         ColorSetting(style) { update(it) }
         ShadowSetting(style) { update(it) }
         OutlineSetting(style) { update(it) }
@@ -299,6 +300,21 @@ private fun LayoutSetting(style: LyricPrefs.Style, onChange: (LyricPrefs.Style) 
             Text(
                 "Scroll overflowing lines horizontally to the left instead of wrapping " +
                     "onto two rows.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LockScreenSetting(style: LyricPrefs.Style, onChange: (LyricPrefs.Style) -> Unit) {
+    Card {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            ToggleHeader("Disable on lock screen", style.hideOnLockScreen) {
+                onChange(style.copy(hideOnLockScreen = it))
+            }
+            Text(
+                "Keep the regular status bar clock visible while the device is locked.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }

@@ -16,33 +16,72 @@ object HookPrefs {
 
     private const val TAG = "StatusBarLyric16"
     private const val RELOAD_MS = 1000L
+    private const val RETRY_CONSTRUCT_MS = 5000L
 
     private var prefs: XSharedPreferences? = null
     private var lastReload = 0L
+    private var lastConstruct = 0L
+    private var accessible = false
     private var warned = false
+    private var loggedLoaded = false
 
     private fun current(nowMs: Long): XSharedPreferences? {
-        val existing = prefs ?: runCatching {
-            XSharedPreferences(BuildConfig.APPLICATION_ID, LyricPrefs.FILE)
-        }.getOrNull()?.also { prefs = it }
+        var existing = prefs
+        if (existing == null ||
+            (!accessible && nowMs - lastConstruct >= RETRY_CONSTRUCT_MS)
+        ) {
+            lastConstruct = nowMs
+            existing = runCatching {
+                XSharedPreferences(BuildConfig.APPLICATION_ID, LyricPrefs.FILE)
+            }.getOrNull()?.also {
+                prefs = it
+                lastReload = 0L
+                accessible = false
+            }
+        }
 
         if (existing == null) return null
 
-        if (!existing.file.canRead()) {
-            if (!warned) {
-                warned = true
-                XposedBridge.log(
-                    "$TAG: settings not readable (${existing.file}); using defaults. " +
-                        "Open the app once with the module enabled."
-                )
-            }
-            return null
-        }
-
-        if (nowMs - lastReload >= RELOAD_MS) {
+        // Reload before checking accessibility: Xposed bridges (such as Vector / RemotePreferences)
+        // may populate entries via FD/Binder even when File.canRead() returns false under SELinux.
+        val reloaded = if (nowMs - lastReload >= RELOAD_MS) {
             lastReload = nowMs
             runCatching { existing.reload() }
+            true
+        } else {
+            false
         }
+
+        if (!accessible || reloaded) {
+            val fileReadable = runCatching { existing.file?.canRead() == true }.getOrDefault(false)
+            val hasEntries = if (fileReadable) {
+                true
+            } else {
+                runCatching { existing.all.isNotEmpty() }.getOrElse {
+                    runCatching { existing.contains(LyricPrefs.KEY_TEXT_COLOR) }.getOrDefault(false)
+                }
+            }
+            accessible = fileReadable || hasEntries
+
+            if (!accessible) {
+                if (!warned) {
+                    warned = true
+                    XposedBridge.log(
+                        "$TAG: settings not readable (${existing.file}); using defaults. " +
+                            "Open the app once with the module enabled."
+                    )
+                }
+                return null
+            }
+
+            if (!loggedLoaded) {
+                loggedLoaded = true
+                XposedBridge.log(
+                    "$TAG: settings loaded (fileReadable=$fileReadable, entries=${runCatching { existing.all.size }.getOrDefault(0)})"
+                )
+            }
+        }
+
         return existing
     }
 
