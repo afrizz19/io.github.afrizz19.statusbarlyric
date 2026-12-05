@@ -49,6 +49,9 @@ object LyricPrefs {
     /** Scroll overflowing lines horizontally instead of wrapping onto two rows. */
     const val KEY_MARQUEE = "marquee_on"
 
+    /** Hide lyrics and keep the clock visible while the lock screen is showing. */
+    const val KEY_HIDE_ON_LOCK_SCREEN = "hide_on_lock_screen"
+
     /** Sentinel: use whatever colour the status bar clock currently has. */
     const val FOLLOW_CLOCK = 0
 
@@ -150,6 +153,7 @@ object LyricPrefs {
         val wordSmooth: Boolean,
         val maxWidthPercent: Int = DEF_MAX_WIDTH_PERCENT,
         val marquee: Boolean = false,
+        val hideOnLockScreen: Boolean = false,
     ) {
         companion object {
             val DEFAULT = Style(
@@ -169,6 +173,7 @@ object LyricPrefs {
                 wordSmooth = false,
                 maxWidthPercent = DEF_MAX_WIDTH_PERCENT,
                 marquee = false,
+                hideOnLockScreen = false,
             )
         }
     }
@@ -209,6 +214,7 @@ object LyricPrefs {
             prefs.getInt(KEY_MAX_WIDTH_PERCENT, DEF_MAX_WIDTH_PERCENT)
         ),
         marquee = prefs.getBoolean(KEY_MARQUEE, false),
+        hideOnLockScreen = prefs.getBoolean(KEY_HIDE_ON_LOCK_SCREEN, false),
     )
 
     fun save(prefs: SharedPreferences, style: Style) {
@@ -229,6 +235,7 @@ object LyricPrefs {
             putBoolean(KEY_WORD_SMOOTH, style.wordSmooth)
             putInt(KEY_MAX_WIDTH_PERCENT, clampMaxWidthPercent(style.maxWidthPercent))
             putBoolean(KEY_MARQUEE, style.marquee)
+            putBoolean(KEY_HIDE_ON_LOCK_SCREEN, style.hideOnLockScreen)
         }
     }
 
