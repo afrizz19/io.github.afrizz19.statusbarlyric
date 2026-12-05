@@ -3,6 +3,7 @@ package io.github.afrizz19.statusbarlyric.xposed
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.core.view.isVisible
 import de.robv.android.xposed.IXposedHookLoadPackage
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
@@ -69,10 +70,10 @@ class SystemUiLyricHook : IXposedHookLoadPackage {
 
         XposedBridge.log(
             "$TAG: injected into ${parent.javaClass.name} " +
-                "(clockVisible=${clock.visibility == View.VISIBLE}, " +
+                "(clockVisible=${clock.isVisible}, " +
                 "parentId=${runCatching { parent.resources.getResourceEntryName(parent.id) }.getOrNull()})"
         )
-        LyricController.start(clock.context.applicationContext, lyricView, clock)
+        LyricController.start(clock.context.applicationContext ?: clock.context, lyricView, clock)
     }
 
     private companion object {

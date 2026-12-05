@@ -81,4 +81,24 @@ class TranslationFilterTest {
     fun `empty input returns empty`() {
         assertTrue(TranslationFilter.strip(emptyList()).isEmpty())
     }
+
+    @Test
+    fun `keeps chinese track with 25 percent english lines`() {
+        val lines = mutableListOf<SyncedLine>()
+        repeat(12) { lines += line(han(0x6211, 0x559C, 0x6B22), it * 1000L) }
+        repeat(4) { lines += line("Yeah", 20000L + it * 1000L) }
+        val out = TranslationFilter.strip(lines)
+        assertEquals(16, out.size)
+    }
+
+    @Test
+    fun `japanese kanji with kana is never marked han-dominant`() {
+        // 4 Kanji + 3 Hiragana ("君の知らない物語" style ratio)
+        val japanese = han(0x541B) + "\u306e" + han(0x77E5) + "\u3089\u306a\u3044" + han(0x7269, 0x8A9E)
+        assertFalse(TranslationFilter.isHanDominant(japanese))
+
+        // Korean Hangul + Hanja is likewise preserved
+        val korean = han(0x5929) + "\ud558"
+        assertFalse(TranslationFilter.isHanDominant(korean))
+    }
 }

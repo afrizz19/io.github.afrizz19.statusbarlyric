@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,6 +51,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -63,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import io.github.afrizz19.statusbarlyric.BuildConfig
 import io.github.afrizz19.statusbarlyric.api.LrcMuxApiClient
 import io.github.afrizz19.statusbarlyric.prefs.LyricPrefs
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -166,13 +169,14 @@ private fun StylePreview(style: LyricPrefs.Style) {
     val wordMode = style.mode == LyricPrefs.MODE_WORD
     val dim = Color(LyricPrefs.dimColorFor(style, fill.toArgb()))
     val widthFraction = LyricPrefs.clampMaxWidthPercent(style.maxWidthPercent) / 100f
+    val density = LocalDensity.current.density
 
     val base = TextStyle(
         fontSize = 15.sp,
         shadow = if (style.shadowOn) Shadow(
             color = Color(style.shadowColor),
-            offset = Offset(style.shadowDxDp, style.shadowDyDp),
-            blurRadius = style.shadowRadiusDp,
+            offset = Offset(style.shadowDxDp * density, style.shadowDyDp * density),
+            blurRadius = style.shadowRadiusDp * density,
         ) else null,
     )
 
@@ -205,7 +209,7 @@ private fun StylePreview(style: LyricPrefs.Style) {
                     Text(
                         PREVIEW_TEXT,
                         color = Color(style.outlineColor),
-                        style = base.copy(drawStyle = Stroke(width = style.outlineWidthDp * 2f)),
+                        style = base.copy(drawStyle = Stroke(width = style.outlineWidthDp * density * 2f)),
                         maxLines = previewMaxLines,
                         softWrap = previewSoftWrap,
                         overflow = previewOverflow,
@@ -498,9 +502,9 @@ private fun DpSlider(
 ) {
     Column {
         val formatted = if (label.startsWith("Dim")) {
-            String.format("%.2f", value)
+            String.format(Locale.US, "%.2f", value)
         } else {
-            String.format("%.2f", value).trimEnd('0').trimEnd('.')
+            String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
         }
         val unit = if (label.startsWith("Dim")) "" else " dp"
         Text(
@@ -530,10 +534,10 @@ private fun Swatches(selected: Int, onPick: (Int) -> Unit) {
 /**
  * Presets plus a free-form hex field, for any setting that is just a colour.
  *
- * The field is keyed on [selected] so picking a swatch refreshes the text, but typing
- * only pushes a change once the input actually parses — a half-typed `#FF` shouldn't
- * repaint the status bar. [alphaAware] keeps the `#AARRGGBB` hint on the shadow, where
- * a translucent colour is a normal thing to want.
+ * External updates to [selected] (such as a reset button or swatch tap) refresh the text,
+ * while user typing preserves the in-progress text (including 3-digit `#RGB` prefixes of
+ * longer `#RRGGBB`/`#AARRGGBB` inputs) and only pushes a change once the input parses.
+ * [alphaAware] keeps the `#AARRGGBB` hint on the shadow, where a translucent colour is normal.
  *
  * [sentinel] is the "not an explicit colour" value for settings that have one
  * ([LyricPrefs.FOLLOW_CLOCK], [LyricPrefs.DERIVE_DIM]). Both are 0, which is a real
@@ -546,13 +550,21 @@ private fun ColorPicker(
     sentinel: Int? = null,
     onPick: (Int) -> Unit,
 ) {
-    var hex by remember(selected) {
+    var hex by remember {
         mutableStateOf(if (selected == sentinel) "" else LyricPrefs.toHex(selected))
     }
-    var invalid by remember(selected) { mutableStateOf(false) }
+    var invalid by remember { mutableStateOf(false) }
+    var lastSyncedColor by remember { mutableIntStateOf(selected) }
+
+    if (selected != lastSyncedColor) {
+        lastSyncedColor = selected
+        hex = if (selected == sentinel) "" else LyricPrefs.toHex(selected)
+        invalid = false
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Swatches(selected) { color ->
+            lastSyncedColor = color
             hex = LyricPrefs.toHex(color)
             invalid = false
             onPick(color)
@@ -563,7 +575,10 @@ private fun ColorPicker(
                 hex = input
                 val parsed = LyricPrefs.parseHex(input)
                 invalid = input.isNotBlank() && parsed == null
-                if (parsed != null) onPick(parsed)
+                if (parsed != null) {
+                    lastSyncedColor = parsed
+                    onPick(parsed)
+                }
             },
             label = { Text("Custom colour") },
             placeholder = { Text(if (alphaAware) "#AARRGGBB" else "#RRGGBB") },

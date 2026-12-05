@@ -5,7 +5,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewGroup
 import android.widget.TextView
+import io.github.afrizz19.statusbarlyric.api.LrcMuxApiClient
 import io.github.afrizz19.statusbarlyric.api.LyricsRepository
 import io.github.afrizz19.statusbarlyric.media.MediaSessionReader
 import io.github.afrizz19.statusbarlyric.media.TrackInfo
@@ -15,6 +17,7 @@ import io.github.afrizz19.statusbarlyric.sync.LyricSyncEngine
 import io.github.afrizz19.statusbarlyric.sync.WordProgressResolver
 import de.robv.android.xposed.XposedBridge
 import java.lang.ref.WeakReference
+import java.lang.reflect.Method
 import java.util.concurrent.Executors
 
 /**
@@ -39,6 +42,11 @@ object LyricController {
     /** How often the media session is actually polled (a binder call, so not every tick). */
     private const val POLL_MS = 500L
 
+    private const val LYRICS_CACHE_SIZE = 10
+    private const val RETRY_COOLDOWN_MS = 15_000L
+    private const val MAX_FETCH_RETRIES = 2
+    private const val MOTION_LAYOUT_CLASS = "androidx.constraintlayout.motion.widget.MotionLayout"
+
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "lyric-fetch") }
 
@@ -46,24 +54,41 @@ object LyricController {
     private var reader: MediaSessionReader? = null
 
     /**
-     * SystemUI has several views with id `clock` (status bar, keyguard, ...). We inject
+     * SystemUI has several views with id `clock` (status bar, QS header, ...). We inject
      * into each one and drive them all, because only the currently visible status bar
      * will actually be on screen — driving just one is a coin flip.
      */
     private class Slot(lyric: LyricView, clock: TextView) {
         val lyric = WeakReference(lyric)
         val clock = WeakReference(clock)
+        val parent = WeakReference(clock.parent as? ViewGroup)
+        val motionLayout = isMotionLayoutParent(clock.parent as? ViewGroup)
+        var originalIndex = (clock.parent as? ViewGroup)?.indexOfChild(clock) ?: -1
+        var removedClock: TextView? = null
+        var lastClockColor: Int? = runCatching { clock.currentTextColor }.getOrNull()
+        var lastQsExpanded = false
+
         fun alive() = lyric.get() != null
+        fun currentClock(): TextView? = removedClock ?: clock.get()
     }
 
     private val slots = mutableListOf<Slot>()
+
+    private val lyricsCache = object : LinkedHashMap<String, LyricSyncEngine>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LyricSyncEngine>): Boolean =
+            size > LYRICS_CACHE_SIZE
+    }
 
     private var currentTrackKey: String? = null
     private var engine: LyricSyncEngine? = null
     /** Guards against a slow fetch for an old track overwriting a newer one. */
     private var fetchToken = 0
     private var shownText: String? = null
-    // Removed: mode switching is gone, lrcmux is the only provider
+
+    private var failedTrackKey: String? = null
+    private var failedAtMs = 0L
+    private var failedAttempts = 0
+    private var fetchInFlight = false
 
     private var running = false
 
@@ -71,9 +96,13 @@ object LyricController {
     private var cachedTrack: TrackInfo? = null
     private var lastPollMs = 0L
 
+    private var getProgressMethod: Method? = null
+
     fun start(context: Context, lyricView: LyricView, clock: TextView) {
         slots.removeAll { !it.alive() }
-        slots.add(Slot(lyricView, clock))
+        if (slots.none { it.lyric.get() === lyricView }) {
+            slots.add(Slot(lyricView, clock))
+        }
         if (reader == null) reader = MediaSessionReader(context)
 
         // A freshly injected view starts hidden; re-apply whatever we're showing.
@@ -117,21 +146,37 @@ object LyricController {
             cachedTrack
         }
 
-        if (track == null || !track.isPlaying) {
+        if (track == null) {
             clearTrack()
             render(null)
             return
         }
 
-        // Refetch on track change.
-        if (track.trackKey != currentTrackKey) onTrackChanged(track, style)
+        if (!track.isPlaying) {
+            // Keep cached lyrics across pauses and brief buffering so resume is instant.
+            render(null)
+            clearWordProgressOnSlots()
+            return
+        }
+
+        // Refetch on track change (unless already cached).
+        if (track.trackKey != currentTrackKey) {
+            onTrackChanged(track)
+        } else if (engine == null && shouldRetryFetch(track.trackKey, now)) {
+            startFetch(track)
+        }
 
         val currentEngine = engine ?: return
         val pos = track.estimatedPositionMs(now) + style.syncOffsetMs
         val active = currentEngine.activeLineAt(pos)
         val text = active?.text?.takeIf { it.isNotBlank() }
         render(text)
+        syncMotionLayoutSlots(text)
         pushWordProgress(style, active, pos, track.speed)
+    }
+
+    private fun clearWordProgressOnSlots() {
+        for (slot in slots) slot.lyric.get()?.clearWordProgress()
     }
 
     /**
@@ -149,18 +194,14 @@ object LyricController {
     ) {
         val words = active?.words
         if (style.mode != LyricPrefs.MODE_WORD || words.isNullOrEmpty()) {
-            for (slot in slots) slot.lyric.get()?.clearWordProgress()
+            clearWordProgressOnSlots()
             return
         }
 
         val offset = WordProgressResolver.charOffsetAt(words, pos)
         for (slot in slots) {
             val lyric = slot.lyric.get() ?: continue
-            val sung = if (style.textColor == LyricPrefs.FOLLOW_CLOCK) {
-                slot.clock.get()?.currentTextColor ?: continue
-            } else {
-                style.textColor
-            }
+            val sung = resolveSlotColor(slot, style) ?: continue
             lyric.setWordProgress(
                 offset = offset,
                 forText = active.text,
@@ -174,31 +215,77 @@ object LyricController {
         }
     }
 
-    private fun onTrackChanged(track: TrackInfo, @Suppress("UNUSED_PARAMETER") style: LyricPrefs.Style) {
+    private fun onTrackChanged(track: TrackInfo) {
         currentTrackKey = track.trackKey
+        failedTrackKey = null
+        failedAtMs = 0L
+        failedAttempts = 0
+
+        val cached = lyricsCache[track.trackKey]
+        if (cached != null) {
+            fetchToken++
+            fetchInFlight = false
+            engine = cached
+            render(null)
+            return
+        }
+
         engine = null
         render(null)
+        startFetch(track)
+    }
 
+    private fun shouldRetryFetch(trackKey: String, nowElapsed: Long): Boolean {
+        if (fetchInFlight) return false
+        if (failedTrackKey != trackKey) return false
+        if (failedAttempts >= MAX_FETCH_RETRIES) return false
+        return (nowElapsed - failedAtMs) >= RETRY_COOLDOWN_MS
+    }
+
+    private fun startFetch(track: TrackInfo) {
         val token = ++fetchToken
+        fetchInFlight = true
+        val trackKey = track.trackKey
         val artist = track.artist
         val title = track.title
         val album = track.album
         val durationMs = track.durationMs
 
         io.execute {
-            val result = repo.fetchLyrics(artist, title, album, durationMs)
+            val outcome = repo.fetchLyricsOutcome(artist, title, album, durationMs)
             main.post {
                 // A newer track was selected while this fetch was in flight — drop it.
                 if (token != fetchToken) return@post
-                if (result == null || result.lines.isEmpty()) {
-                    XposedBridge.log("$TAG: no lyrics for $artist - $title")
-                    return@post
+                fetchInFlight = false
+
+                when (outcome) {
+                    is LrcMuxApiClient.FetchOutcome.Found -> {
+                        val result = outcome.result
+                        val loaded = LyricSyncEngine(result.lines)
+                        lyricsCache[trackKey] = loaded
+                        engine = loaded
+                        failedTrackKey = null
+                        failedAttempts = 0
+                        XposedBridge.log(
+                            "$TAG: loaded ${result.lines.size} lines for $artist - $title " +
+                                "(level=${result.level} source=${result.source ?: "?"})"
+                        )
+                    }
+                    LrcMuxApiClient.FetchOutcome.Empty -> {
+                        val emptyEngine = LyricSyncEngine(emptyList())
+                        lyricsCache[trackKey] = emptyEngine
+                        engine = emptyEngine
+                        failedTrackKey = null
+                        failedAttempts = 0
+                        XposedBridge.log("$TAG: no lyrics for $artist - $title")
+                    }
+                    LrcMuxApiClient.FetchOutcome.Failed -> {
+                        failedTrackKey = trackKey
+                        failedAtMs = SystemClock.elapsedRealtime()
+                        failedAttempts++
+                        XposedBridge.log("$TAG: fetch failed for $artist - $title (attempt $failedAttempts)")
+                    }
                 }
-                engine = LyricSyncEngine(result.lines)
-                XposedBridge.log(
-                    "$TAG: loaded ${result.lines.size} lines for $artist - $title " +
-                        "(level=${result.level} source=${result.source ?: "?"})"
-                )
             }
         }
     }
@@ -207,6 +294,10 @@ object LyricController {
         currentTrackKey = null
         engine = null
         cachedTrack = null
+        failedTrackKey = null
+        failedAtMs = 0L
+        failedAttempts = 0
+        fetchInFlight = false
         fetchToken++
     }
 
@@ -221,14 +312,20 @@ object LyricController {
         val style = HookPrefs.style(SystemClock.uptimeMillis())
         for (slot in slots) {
             val lyric = slot.lyric.get() ?: continue
-            val color = if (style.textColor == LyricPrefs.FOLLOW_CLOCK) {
-                slot.clock.get()?.currentTextColor ?: continue
-            } else {
-                style.textColor
-            }
+            val color = resolveSlotColor(slot, style) ?: continue
             lyric.applyStyle(style, color)
         }
         return style
+    }
+
+    private fun resolveSlotColor(slot: Slot, style: LyricPrefs.Style): Int? {
+        if (style.textColor != LyricPrefs.FOLLOW_CLOCK) return style.textColor
+        val clockColor = slot.currentClock()?.currentTextColor
+        if (clockColor != null) {
+            slot.lastClockColor = clockColor
+            return clockColor
+        }
+        return slot.lastClockColor
     }
 
     /** Shows [text] in place of the clock, or restores the clock when null. */
@@ -242,18 +339,92 @@ object LyricController {
 
     private fun applyToSlots(text: String?) {
         for (slot in slots) {
-            val lyric = slot.lyric.get() ?: continue
-            val clock = slot.clock.get()
-
-            if (text == null) {
-                // Restore the clock only once the lyric has finished fading out.
-                lyric.hideLyric { clock?.visibility = View.VISIBLE }
-                continue
-            }
-
-            clock?.visibility = View.GONE
-            // The view owns the transition (fade + slide) and the 1-row/2-row choice.
-            lyric.setLyric(text)
+            applyToSlot(slot, text)
         }
+    }
+
+    private fun syncMotionLayoutSlots(text: String?) {
+        if (text == null) return
+        for (slot in slots) {
+            if (!slot.motionLayout) continue
+            val expanded = isSlotQsExpanded(slot)
+            if (expanded != slot.lastQsExpanded) {
+                applyToSlot(slot, text)
+            }
+        }
+    }
+
+    private fun applyToSlot(slot: Slot, text: String?) {
+        val lyric = slot.lyric.get() ?: return
+        val clock = slot.currentClock()
+        val expanded = isSlotQsExpanded(slot)
+        slot.lastQsExpanded = expanded
+
+        if (text == null) {
+            // Restore the clock only once the lyric has finished fading out.
+            lyric.hideLyric { restoreClock(slot) }
+            return
+        }
+
+        if (slot.motionLayout && expanded) {
+            // Keep the header clock visible when Quick Settings is expanded.
+            restoreClock(slot)
+            lyric.hideLyric { restoreClock(slot) }
+            return
+        }
+
+        if (slot.motionLayout) {
+            clock?.let { slot.lastClockColor = it.currentTextColor }
+            detachClock(slot)
+        } else {
+            clock?.visibility = View.GONE
+        }
+        // The view owns the transition (fade + slide) and the 1-row/2-row choice.
+        lyric.setLyric(text)
+    }
+
+    private fun detachClock(slot: Slot) {
+        val clock = slot.currentClock() ?: return
+        val parent = slot.parent.get() ?: return
+        if (clock.parent === parent) {
+            val idx = parent.indexOfChild(clock)
+            if (idx >= 0) slot.originalIndex = idx
+            parent.removeView(clock)
+            slot.removedClock = clock
+        }
+    }
+
+    private fun restoreClock(slot: Slot) {
+        val clock = slot.currentClock() ?: return
+        if (slot.motionLayout) {
+            val parent = slot.parent.get()
+            if (parent != null && clock.parent == null) {
+                val insertAt = slot.originalIndex.coerceIn(0, parent.childCount)
+                parent.addView(clock, insertAt)
+            }
+            slot.removedClock = null
+            clock.alpha = 1f
+        }
+        clock.visibility = View.VISIBLE
+    }
+
+    private fun isSlotQsExpanded(slot: Slot): Boolean {
+        if (!slot.motionLayout) return false
+        val parent = slot.parent.get() ?: return false
+        val progress = runCatching {
+            val method = getProgressMethod?.takeIf { it.declaringClass.isInstance(parent) }
+                ?: parent.javaClass.getMethod("getProgress").also { getProgressMethod = it }
+            (method.invoke(parent) as? Float) ?: 0f
+        }.getOrDefault(0f)
+        return progress > 0.5f
+    }
+
+    private fun isMotionLayoutParent(view: ViewGroup?): Boolean {
+        var cls: Class<*>? = view?.javaClass
+        while (cls != null) {
+            if (cls.name == MOTION_LAYOUT_CLASS) return true
+            cls = cls.superclass
+        }
+        return false
     }
 }

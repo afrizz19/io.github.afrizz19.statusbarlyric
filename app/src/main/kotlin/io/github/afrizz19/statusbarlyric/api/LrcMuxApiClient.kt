@@ -1,7 +1,7 @@
 package io.github.afrizz19.statusbarlyric.api
 
-import android.net.Uri
 import android.util.Log
+import androidx.core.net.toUri
 import io.github.afrizz19.statusbarlyric.BuildConfig
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -27,6 +27,17 @@ class LrcMuxApiClient(
 ) {
 
     /**
+     * Distinguishes "server confirmed there are no lyrics (404 / instrumental)" from
+     * "transient network / server failure", so callers can cache empty tracks while still
+     * retrying transient errors.
+     */
+    sealed interface FetchOutcome {
+        data class Found(val result: LyricsResult) : FetchOutcome
+        data object Empty : FetchOutcome
+        data object Failed : FetchOutcome
+    }
+
+    /**
      * @param durationMs track length, 0 if unknown. Both this and [album] are optional but
      *        materially improve which recording the server matches.
      * @return the result, or null on any failure (network, non-200, empty, parse).
@@ -36,10 +47,21 @@ class LrcMuxApiClient(
         title: String,
         album: String = "",
         durationMs: Long = 0L,
-    ): LyricsResult? {
-        if (artist.isBlank() || title.isBlank()) return null
+    ): LyricsResult? = (fetchLyricsOutcome(artist, title, album, durationMs) as? FetchOutcome.Found)?.result
 
-        val builder = Uri.parse(baseUrl.trimEnd('/'))
+    /**
+     * Fetches lyrics and preserves whether an absence of lines is definitive ([FetchOutcome.Empty])
+     * or caused by a transient error ([FetchOutcome.Failed]).
+     */
+    fun fetchLyricsOutcome(
+        artist: String,
+        title: String,
+        album: String = "",
+        durationMs: Long = 0L,
+    ): FetchOutcome {
+        if (artist.isBlank() || title.isBlank()) return FetchOutcome.Empty
+
+        val builder = baseUrl.trimEnd('/').toUri()
             .buildUpon()
             .appendPath("get")
             .appendQueryParameter("artist", artist)
@@ -62,16 +84,21 @@ class LrcMuxApiClient(
             }
 
             val code = conn.responseCode
+            if (code == HttpURLConnection.HTTP_NOT_FOUND) {
+                Log.i(TAG, "lrcmux 404 (no lyrics) for $artist - $title")
+                return FetchOutcome.Empty
+            }
             if (code != HttpURLConnection.HTTP_OK) {
                 Log.w(TAG, "lrcmux $code for $artist - $title")
-                return null
+                return FetchOutcome.Failed
             }
 
-            val body = conn.inputStream.bufferedReader().use(BufferedReader::readText)
-            parse(body)?.takeIf { it.lines.isNotEmpty() }
+            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use(BufferedReader::readText)
+            val parsed = parse(body) ?: return FetchOutcome.Failed
+            if (parsed.lines.isEmpty()) FetchOutcome.Empty else FetchOutcome.Found(parsed)
         } catch (t: Throwable) {
             Log.w(TAG, "lrcmux fetch failed for $artist - $title", t)
-            null
+            FetchOutcome.Failed
         } finally {
             conn?.disconnect()
         }
@@ -96,12 +123,12 @@ class LrcMuxApiClient(
             }
 
             val meta = root.optJSONObject("meta")
-            val level = when (meta?.optString("level")) {
+            val level = when (meta?.optNonNullString("level")) {
                 "word" -> SyncLevel.WORD
                 "line" -> SyncLevel.LINE
                 else -> SyncLevel.NONE
             }
-            val source = meta?.optJSONObject("source")?.optString("id")?.takeIf { it.isNotBlank() }
+            val source = meta?.optJSONObject("source")?.optNonNullString("id")?.takeIf { it.isNotBlank() }
 
             // `lines` is nullable in the schema, and an instrumental track has nothing to show.
             if (meta?.optBoolean("instrumental") == true) {
@@ -117,11 +144,14 @@ class LrcMuxApiClient(
                 // Build the line text from the words when we have them: that makes the
                 // "character index into the line == character index across the words"
                 // invariant true by construction, which is what the karaoke clip relies on.
-                val text = words?.joinToString("") { it.word } ?: o.optString("text")
+                val text = words?.joinToString("") { it.word }
+                    ?: o.optNonNullString("text")?.normalizeLineBreaks()
+                    ?: continue
                 if (text.isBlank()) continue
 
-                val start = o.optLong("start", words?.firstOrNull()?.startMs ?: 0L)
-                val end = if (o.has("end")) o.optLong("end") else words?.lastOrNull()?.endMs
+                val defaultStart = words?.firstOrNull()?.startMs ?: 0L
+                val start = if (!o.isNull("start")) o.optLong("start", defaultStart) else defaultStart
+                val end = if (!o.isNull("end")) o.optLong("end") else words?.lastOrNull()?.endMs
 
                 out.add(
                     SyncedLine(
@@ -144,12 +174,21 @@ class LrcMuxApiClient(
                 val o = arr.optJSONObject(i) ?: continue
                 // Trailing spaces are part of the word text upstream and must be kept —
                 // trimming them would break the concatenation invariant above.
-                val text = o.optString("text")
+                val text = o.optNonNullString("text")?.normalizeLineBreaks() ?: continue
                 if (text.isEmpty()) continue
-                val start = o.optLong("start")
-                out.add(TimedWord(text, start, o.optLong("end").coerceAtLeast(start)))
+                val start = if (!o.isNull("start")) o.optLong("start") else 0L
+                val end = if (!o.isNull("end")) o.optLong("end") else start
+                out.add(TimedWord(text, start, end.coerceAtLeast(start)))
             }
             return out.takeIf { it.isNotEmpty() }
         }
+
+        /** Avoids Android's org.json returning the literal `"null"` string for JSON null values. */
+        private fun JSONObject.optNonNullString(key: String): String? =
+            if (isNull(key)) null else optString(key)
+
+        /** Keeps 1-to-1 character indexing while preventing stray line breaks from fooling single-row fit checks. */
+        private fun String.normalizeLineBreaks(): String =
+            if (indexOf('\n') >= 0 || indexOf('\r') >= 0) replace('\r', ' ').replace('\n', ' ') else this
     }
 }

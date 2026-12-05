@@ -12,6 +12,9 @@ import android.view.ViewGroup
 import android.view.ViewPropertyAnimator
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.TextView
+import androidx.core.graphics.withClip
+import androidx.core.graphics.withTranslation
+import androidx.core.view.isVisible
 import io.github.afrizz19.statusbarlyric.prefs.LyricPrefs
 
 /**
@@ -32,6 +35,8 @@ class LyricView(context: Context) : TextView(context) {
     private var shiftPx = 0f
     private var anim: ViewPropertyAnimator? = null
     private var currentLyric: String? = null
+    /** The line currently applied to the TextView (lags behind [currentLyric] during fade-out). */
+    private var renderedTargetLyric: String? = null
 
     /** Scratch paint for measuring without mutating [TextView.getPaint] behind its back. */
     private val measurePaint = TextPaint()
@@ -119,7 +124,11 @@ class LyricView(context: Context) : TextView(context) {
             smoothAnchorPosMs = positionMs
             smoothEndMs = lineEndMs
             smoothSpeed = if (playbackSpeed > 0f) playbackSpeed else 1f
-            smoothLastDrawnPx = layout?.let { totalPaddingLeft + charOffsetToPx(offset, it) } ?: -1f
+            smoothLastDrawnPx = if (rendersStashedLine()) {
+                layout?.let { totalPaddingLeft + charOffsetToPx(offset, it) } ?: -1f
+            } else {
+                -1f
+            }
             armSmoothLoop()
         } else {
             disarmSmoothLoop()
@@ -131,11 +140,15 @@ class LyricView(context: Context) : TextView(context) {
 
     /** Clears the karaoke state — lines in line mode, or when playback stops. */
     fun clearWordProgress() {
+        val hadState = wordCharOffsetFor != null ||
+            wordCharOffset != 0f ||
+            wordDimColor != 0 ||
+            smoothRunnable != null
         wordCharOffset = 0f
         wordCharOffsetFor = null
         wordDimColor = 0
         disarmSmoothLoop()
-        invalidate()
+        if (hadState) invalidate()
     }
 
     private fun armSmoothLoop() {
@@ -155,7 +168,7 @@ class LyricView(context: Context) : TextView(context) {
 
             private fun step() {
                 // Stop when detached, invisible, or without word data.
-                if (!isAttachedToWindow || visibility != VISIBLE) {
+                if (!isAttachedToWindow || !isVisible) {
                     disarmSmoothLoop()
                     return
                 }
@@ -179,7 +192,8 @@ class LyricView(context: Context) : TextView(context) {
 
                 val newOffset = io.github.afrizz19.statusbarlyric.sync.WordProgressResolver.charOffsetAt(words, pos)
                 val activeLayout = layout
-                if (activeLayout == null) {
+                if (activeLayout == null || !rendersStashedLine()) {
+                    smoothLastDrawnPx = -1f
                     postOnAnimation(this)
                     return
                 }
@@ -287,12 +301,43 @@ class LyricView(context: Context) : TextView(context) {
             configuredMaxWidthPercent,
         )
 
-        layoutParams = ViewGroup.MarginLayoutParams(
+        layoutParams = buildLayoutParams(clock)
+
+        visibility = GONE
+    }
+
+    private fun buildLayoutParams(clock: TextView): ViewGroup.LayoutParams {
+        val parent = clock.parent as? ViewGroup
+        if (isConstraintLayoutParent(parent) && parent != null && clock.layoutParams != null) {
+            val generated = runCatching {
+                var cls: Class<*>? = parent.javaClass
+                var method: java.lang.reflect.Method? = null
+                while (cls != null && method == null) {
+                    method = runCatching {
+                        cls.getDeclaredMethod("generateLayoutParams", ViewGroup.LayoutParams::class.java)
+                    }.getOrNull()
+                    cls = cls.superclass
+                }
+                method?.apply { isAccessible = true }?.invoke(parent, clock.layoutParams) as? ViewGroup.LayoutParams
+            }.getOrNull()
+            if (generated != null) {
+                generated.width = ViewGroup.LayoutParams.WRAP_CONTENT
+                return generated
+            }
+        }
+        return ViewGroup.MarginLayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.MATCH_PARENT,
         ).apply { marginStart = (clock.resources.displayMetrics.density * START_MARGIN_DP).toInt() }
+    }
 
-        visibility = GONE
+    private fun isConstraintLayoutParent(view: ViewGroup?): Boolean {
+        var cls: Class<*>? = view?.javaClass
+        while (cls != null) {
+            if (cls.name == CONSTRAINT_LAYOUT_CLASS) return true
+            cls = cls.superclass
+        }
+        return false
     }
 
     /** Shows [text], animating the swap from whatever is currently displayed. */
@@ -301,7 +346,7 @@ class LyricView(context: Context) : TextView(context) {
         currentLyric = text
         anim?.cancel()
 
-        val appearing = visibility != VISIBLE || this.text.isNullOrEmpty()
+        val appearing = !isVisible || this.text.isNullOrEmpty()
         if (appearing) {
             applyText(text)
             alpha = 0f
@@ -389,7 +434,7 @@ class LyricView(context: Context) : TextView(context) {
             }
             marqueeEnabled = style.marquee
             decidedWidth = -1
-            currentLyric?.let { layOutFor(it, availableWidth()) }
+            renderedTargetLyric?.let { layOutFor(it, availableWidth()) }
         }
     }
 
@@ -467,7 +512,7 @@ class LyricView(context: Context) : TextView(context) {
                 // fallback as a line with no word data.
                 val saveCount = canvas.saveCount
                 try {
-                    drawSungRegion(canvas)
+                    drawSungRegion(canvas) { super.onDraw(canvas) }
                 } catch (t: Throwable) {
                     // drawSungRegion clips per row, so unwind whatever it left on the stack.
                     canvas.restoreToCount(saveCount)
@@ -573,10 +618,9 @@ class LyricView(context: Context) : TextView(context) {
     }
 
     private fun drawLayoutAt(canvas: Canvas, layout: android.text.Layout, drawX: Float, drawY: Float) {
-        canvas.save()
-        canvas.translate(drawX, drawY)
-        layout.draw(canvas)
-        canvas.restore()
+        canvas.withTranslation(drawX, drawY) {
+            layout.draw(this)
+        }
     }
 
     private fun drawSungMarqueeCopy(
@@ -592,11 +636,11 @@ class LyricView(context: Context) : TextView(context) {
         val clipLeft = drawX + if (rtl) sungX else lineLeft
         val clipRight = drawX + if (rtl) lineRight else sungX
         if (clipRight <= clipLeft) return
-        canvas.save()
-        canvas.clipRect(clipLeft, 0f, clipRight, height.toFloat())
-        canvas.translate(drawX, drawY)
-        layout.draw(canvas)
-        canvas.restore()
+        canvas.withClip(clipLeft, 0f, clipRight, height.toFloat()) {
+            withTranslation(drawX, drawY) {
+                layout.draw(this)
+            }
+        }
     }
 
     override fun getLeftFadingEdgeStrength(): Float {
@@ -687,7 +731,7 @@ class LyricView(context: Context) : TextView(context) {
      * Anything unexpected (no layout, an offset past the text) degrades to drawing nothing
      * extra, which shows the line fully unsung rather than taking SystemUI down.
      */
-    private fun drawSungRegion(canvas: Canvas) {
+    private fun drawSungRegion(canvas: Canvas, drawBase: () -> Unit) {
         val layout = layout ?: return
         // The laid-out length, not text.length — maxLines truncates the layout and every
         // positional query below is bounded by what was actually laid out. See [laidOutLength].
@@ -698,32 +742,30 @@ class LyricView(context: Context) : TextView(context) {
         val activeRow = layout.getLineForOffset(boundary.toInt().coerceIn(0, limit))
         val voffset = verticalTextOffset(layout)
         val left = totalPaddingLeft.toFloat()
+        val lastRow = layout.lineCount - 1
 
         // Rows fully sung.
         for (row in 0 until activeRow) {
-            canvas.save()
-            canvas.clipRect(
-                0f,
-                (layout.getLineTop(row) + voffset).toFloat(),
-                width.toFloat(),
-                (layout.getLineBottom(row) + voffset).toFloat(),
-            )
-            super.onDraw(canvas)
-            canvas.restore()
+            val top = if (row == 0) 0f else (layout.getLineTop(row) + voffset).toFloat()
+            val bottom = if (row == lastRow) height.toFloat() else (layout.getLineBottom(row) + voffset).toFloat()
+            canvas.withClip(0f, top, width.toFloat(), bottom) {
+                drawBase()
+            }
         }
 
         // The active row, clipped at the sweep boundary.
         val sungPx = left + charOffsetToPx(boundary, layout)
         val rtl = layout.getParagraphDirection(activeRow) == android.text.Layout.DIR_RIGHT_TO_LEFT
-        canvas.save()
-        canvas.clipRect(
+        val activeTop = if (activeRow == 0) 0f else (layout.getLineTop(activeRow) + voffset).toFloat()
+        val activeBottom = if (activeRow == lastRow) height.toFloat() else (layout.getLineBottom(activeRow) + voffset).toFloat()
+        canvas.withClip(
             if (rtl) sungPx else 0f,
-            (layout.getLineTop(activeRow) + voffset).toFloat(),
+            activeTop,
             if (rtl) width.toFloat() else sungPx,
-            (layout.getLineBottom(activeRow) + voffset).toFloat(),
-        )
-        super.onDraw(canvas)
-        canvas.restore()
+            activeBottom,
+        ) {
+            drawBase()
+        }
     }
 
     /**
@@ -743,10 +785,14 @@ class LyricView(context: Context) : TextView(context) {
         if (!inDraw) super.invalidate()
     }
 
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
     override fun invalidate(dirty: Rect) {
         if (!inDraw) super.invalidate(dirty)
     }
 
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
     override fun invalidate(l: Int, t: Int, r: Int, b: Int) {
         if (!inDraw) super.invalidate(l, t, r, b)
     }
@@ -754,8 +800,9 @@ class LyricView(context: Context) : TextView(context) {
     /** Fades the lyric out, then hides it and runs [onHidden] (used to restore the clock). */
     fun hideLyric(onHidden: () -> Unit) {
         disarmSmoothLoop()
-        if (visibility != VISIBLE) {
+        if (!isVisible) {
             currentLyric = null
+            renderedTargetLyric = null
             stopMarquee()
             onHidden()
             return
@@ -767,6 +814,7 @@ class LyricView(context: Context) : TextView(context) {
             .setInterpolator(EASING)
             .withEndAction {
                 visibility = GONE
+                renderedTargetLyric = null
                 text = ""
                 stopMarquee()
                 onHidden()
@@ -777,7 +825,7 @@ class LyricView(context: Context) : TextView(context) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (marqueeActive && visibility == VISIBLE) armMarqueeLoop()
+        if (marqueeActive && isVisible) armMarqueeLoop()
     }
 
     override fun onDetachedFromWindow() {
@@ -787,6 +835,7 @@ class LyricView(context: Context) : TextView(context) {
     }
 
     private fun applyText(text: String) {
+        renderedTargetLyric = text
         decidedWidth = -1
         layOutFor(text, availableWidth())
     }
@@ -804,9 +853,9 @@ class LyricView(context: Context) : TextView(context) {
         if (avail <= 0) return
         knownWidth = avail
 
-        val text = currentLyric ?: return
+        val text = renderedTargetLyric ?: return
         if (avail == decidedWidth) return
-        post { if (currentLyric == text) layOutFor(text, avail) }
+        post { if (renderedTargetLyric == text) layOutFor(text, avail) }
     }
 
     private fun availableWidth(): Int =
@@ -816,9 +865,9 @@ class LyricView(context: Context) : TextView(context) {
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (h == oldh) return
-        val text = currentLyric ?: return
+        val text = renderedTargetLyric ?: return
         decidedWidth = -1
-        post { if (currentLyric == text) layOutFor(text, availableWidth()) }
+        post { if (renderedTargetLyric == text) layOutFor(text, availableWidth()) }
     }
 
     /** Picks a one-row, marquee, or two-row layout for [text] within [avail] px and applies it. */
@@ -923,7 +972,7 @@ class LyricView(context: Context) : TextView(context) {
             }
 
             private fun stepMarquee() {
-                if (!isAttachedToWindow || visibility != VISIBLE || !marqueeActive) {
+                if (!isAttachedToWindow || !isVisible || !marqueeActive) {
                     disarmMarqueeLoop()
                     return
                 }
@@ -1017,6 +1066,7 @@ class LyricView(context: Context) : TextView(context) {
     companion object {
         const val TAG_LYRIC = "statusbar_lyric_16"
 
+        private const val CONSTRAINT_LAYOUT_CLASS = "androidx.constraintlayout.widget.ConstraintLayout"
         private const val START_MARGIN_DP = 4
         /** Only used before the view has a height to measure against. */
         private const val FALLBACK_SCALE = 0.65f

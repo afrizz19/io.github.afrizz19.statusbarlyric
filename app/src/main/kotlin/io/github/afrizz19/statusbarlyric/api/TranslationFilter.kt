@@ -32,30 +32,42 @@ object TranslationFilter {
         val han = lines.count { isHanDominant(it.text) }
         if (han == 0) return lines
 
-        // A Chinese track is *nearly all* Han lines, and stripping those would leave the
-        // user with no lyric at all. Only read Han lines as translations when there's a
-        // substantial body of non-Han lyric for them to be a translation of.
+        // A Chinese track is mostly Han lines (even with an English hook/chorus or stage
+        // directions), and stripping those would drop the song's actual lyrics. Only read Han
+        // lines as translations when non-Han lines make up at least half as many lines as Han.
         val other = lines.size - han
-        if (other < lines.size / 4) return lines
+        if (other * 2 < han) return lines
 
         return lines.filterNot { isHanDominant(it.text) }
     }
 
     /**
      * Whether [text] is Chinese rather than a Latin line that happens to contain a Han
-     * character. Compared against the Latin letter count instead of using a fixed ratio so
-     * a mixed line — a title, or a line with one CJK loanword — stays.
+     * character, or a Japanese/Korean line using Kanji/Hanja alongside Kana/Hangul.
      */
     internal fun isHanDominant(text: String): Boolean {
         var han = 0
         var latin = 0
         for (c in text) {
             when {
+                isKanaOrHangul(c) -> return false
                 isHan(c) -> han++
-                c.isLetter() -> latin++
+                isLatinLetter(c) -> latin++
             }
         }
         return han > 0 && han >= latin
+    }
+
+    private fun isLatinLetter(c: Char): Boolean =
+        c in 'A'..'Z' || c in 'a'..'z' || (c.code in 0x00C0..0x024F && c.isLetter())
+
+    private fun isKanaOrHangul(c: Char): Boolean {
+        val cp = c.code
+        return cp in 0x3040..0x30FF || // Hiragana & Katakana
+            cp in 0x31F0..0x31FF ||    // Katakana Phonetic Extensions
+            cp in 0xAC00..0xD7AF ||    // Hangul Syllables
+            cp in 0x1100..0x11FF ||    // Hangul Jamo
+            cp in 0x3130..0x318F       // Hangul Compatibility Jamo
     }
 
     /** Code points rather than char literals, to keep this file pure ASCII. */

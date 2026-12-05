@@ -104,5 +104,5 @@ dependencies {
     // TEST ONLY — do not move to implementation. The Android SDK's org.json is a stub
     // that throws on the JVM, so the parser tests need a real implementation. It is
     // never packaged into the APK, which keeps third-party classes out of SystemUI.
-    testImplementation("org.json:json:20240303")
+    testImplementation(libs.json)
 }

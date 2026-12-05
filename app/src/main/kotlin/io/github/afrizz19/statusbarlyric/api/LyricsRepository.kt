@@ -17,12 +17,30 @@ class LyricsRepository(
         title: String,
         album: String = "",
         durationMs: Long = 0L,
-    ): LyricsResult? {
-        val result = client.fetchLyrics(artist, title, album, durationMs) ?: return null
+    ): LyricsResult? = (fetchLyricsOutcome(artist, title, album, durationMs) as? LrcMuxApiClient.FetchOutcome.Found)?.result
 
-        // Applied here rather than in the client: a bilingual result is a property of the
-        // lyric, not of the provider.
-        val stripped = TranslationFilter.strip(result.lines)
-        return if (stripped.size == result.lines.size) result else result.copy(lines = stripped)
+    /**
+     * Fetches lyrics and applies [TranslationFilter], preserving whether an empty result
+     * came from the provider ([LrcMuxApiClient.FetchOutcome.Empty]) or a transient failure.
+     */
+    fun fetchLyricsOutcome(
+        artist: String,
+        title: String,
+        album: String = "",
+        durationMs: Long = 0L,
+    ): LrcMuxApiClient.FetchOutcome {
+        return when (val outcome = client.fetchLyricsOutcome(artist, title, album, durationMs)) {
+            is LrcMuxApiClient.FetchOutcome.Found -> {
+                val result = outcome.result
+                // Applied here rather than in the client: a bilingual result is a property of the
+                // lyric, not of the provider.
+                val stripped = TranslationFilter.strip(result.lines)
+                val filtered = if (stripped.size == result.lines.size) result else result.copy(lines = stripped)
+                if (filtered.lines.isEmpty()) LrcMuxApiClient.FetchOutcome.Empty
+                else LrcMuxApiClient.FetchOutcome.Found(filtered)
+            }
+            LrcMuxApiClient.FetchOutcome.Empty -> LrcMuxApiClient.FetchOutcome.Empty
+            LrcMuxApiClient.FetchOutcome.Failed -> LrcMuxApiClient.FetchOutcome.Failed
+        }
     }
 }

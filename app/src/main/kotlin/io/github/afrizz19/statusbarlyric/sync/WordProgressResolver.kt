@@ -49,16 +49,21 @@ object WordProgressResolver {
 
         // In a gap AFTER this word but before the next — hold at this word's end.
         if (positionMs >= word.endMs) {
-            val c0 = words.take(result + 1).sumOf { it.word.length }
-            return c0.toFloat()
+            return charCountUpTo(words, result + 1).toFloat()
         }
 
         // Within this word's [start, end] — lerp across its character range.
-        val c0 = words.take(result).sumOf { it.word.length }
+        val c0 = charCountUpTo(words, result)
         val c1 = c0 + word.word.length
         val span = (word.endMs - word.startMs).coerceAtLeast(1)  // avoid div by zero
         val frac = (positionMs - word.startMs).toFloat() / span
         return c0 + frac * (c1 - c0)
+    }
+
+    private fun charCountUpTo(words: List<TimedWord>, count: Int): Int {
+        var sum = 0
+        for (i in 0 until count) sum += words[i].word.length
+        return sum
     }
 
     /**
