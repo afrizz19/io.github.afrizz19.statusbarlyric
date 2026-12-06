@@ -365,10 +365,18 @@ object LyricController {
     private fun syncSlotStates(text: String?) {
         if (text == null) return
         for (slot in slots) {
-            val expandedFlipped = slot.motionLayout && isSlotQsExpanded(slot) != slot.lastQsExpanded
-            val clock = slot.currentClock()
-            val clockJustAppeared = !slot.hiddenByUs && clock != null && clock.isVisible
-            if (expandedFlipped || clockJustAppeared) {
+            val expanded = isSlotQsExpanded(slot)
+            val clockVisible = slot.currentClock()?.isVisible == true
+            if (
+                SlotPolicy.shouldSyncSlot(
+                    text = text,
+                    motionLayout = slot.motionLayout,
+                    qsExpanded = expanded,
+                    lastQsExpanded = slot.lastQsExpanded,
+                    hiddenByUs = slot.hiddenByUs,
+                    clockVisible = clockVisible,
+                )
+            ) {
                 applyToSlot(slot, text)
             }
         }

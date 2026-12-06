@@ -57,9 +57,8 @@ object HookPrefs {
             val hasEntries = if (fileReadable) {
                 true
             } else {
-                runCatching { existing.all.isNotEmpty() }.getOrElse {
+                runCatching { existing.all.isNotEmpty() }.getOrDefault(false) ||
                     runCatching { existing.contains(LyricPrefs.KEY_TEXT_COLOR) }.getOrDefault(false)
-                }
             }
             accessible = fileReadable || hasEntries
 

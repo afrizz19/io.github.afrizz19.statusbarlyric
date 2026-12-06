@@ -1,6 +1,8 @@
 package io.github.afrizz19.statusbarlyric.xposed
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SlotPolicyTest {
@@ -71,6 +73,72 @@ class SlotPolicyTest {
                 qsExpanded = false,
                 hiddenByUs = true,
                 clockVisible = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `staying expanded in MotionLayout does not re-trigger hideLyric on visible header clock`() {
+        assertFalse(
+            SlotPolicy.shouldSyncSlot(
+                text = "Hello",
+                motionLayout = true,
+                qsExpanded = true,
+                lastQsExpanded = true,
+                hiddenByUs = false,
+                clockVisible = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `expanding or collapsing MotionLayout triggers slot sync`() {
+        assertTrue(
+            SlotPolicy.shouldSyncSlot(
+                text = "Hello",
+                motionLayout = true,
+                qsExpanded = true,
+                lastQsExpanded = false,
+                hiddenByUs = true,
+                clockVisible = true,
+            ),
+        )
+        assertTrue(
+            SlotPolicy.shouldSyncSlot(
+                text = "Hello",
+                motionLayout = true,
+                qsExpanded = false,
+                lastQsExpanded = true,
+                hiddenByUs = false,
+                clockVisible = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `detached MotionLayout clock staying visible internally does not re-trigger sync`() {
+        assertFalse(
+            SlotPolicy.shouldSyncSlot(
+                text = "Hello",
+                motionLayout = true,
+                qsExpanded = false,
+                lastQsExpanded = false,
+                hiddenByUs = true,
+                clockVisible = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `non-MotionLayout clock made visible behind controller back triggers re-hide`() {
+        assertTrue(
+            SlotPolicy.shouldSyncSlot(
+                text = "Hello",
+                motionLayout = false,
+                qsExpanded = false,
+                lastQsExpanded = false,
+                hiddenByUs = true,
+                clockVisible = true,
             ),
         )
     }

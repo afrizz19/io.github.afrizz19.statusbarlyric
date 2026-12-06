@@ -20,4 +20,20 @@ internal object SlotPolicy {
         !hiddenByUs && !clockVisible -> SlotAction.HIDE_LYRIC_ONLY
         else -> SlotAction.SHOW_LYRIC
     }
+
+    fun shouldSyncSlot(
+        text: String?,
+        motionLayout: Boolean,
+        qsExpanded: Boolean,
+        lastQsExpanded: Boolean,
+        hiddenByUs: Boolean,
+        clockVisible: Boolean,
+    ): Boolean {
+        if (text == null) return false
+        if (motionLayout && qsExpanded != lastQsExpanded) return true
+        // When Quick Settings is expanded in MotionLayout, the header clock is intentionally
+        // visible — do not re-trigger hideLyric on every tick while it fades out.
+        if (motionLayout && qsExpanded) return false
+        return (!hiddenByUs || !motionLayout) && clockVisible
+    }
 }
