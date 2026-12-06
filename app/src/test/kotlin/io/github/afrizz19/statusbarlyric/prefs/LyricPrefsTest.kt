@@ -13,6 +13,7 @@ class LyricPrefsTest {
         val style = LyricPrefs.Style.DEFAULT
         assertEquals(62, style.maxWidthPercent)
         assertFalse(style.marquee)
+        assertFalse(style.hideOnLockScreen)
         assertEquals(LyricPrefs.DEF_MAX_WIDTH_PERCENT, style.maxWidthPercent)
     }
 
@@ -33,17 +34,19 @@ class LyricPrefsTest {
     }
 
     @Test
-    fun `save and read round-trip maxWidthPercent and marquee`() {
+    fun `save and read round-trip maxWidthPercent, marquee, and hideOnLockScreen`() {
         val prefs = InMemorySharedPreferences()
         val custom = LyricPrefs.Style.DEFAULT.copy(
             maxWidthPercent = 34,
             marquee = true,
+            hideOnLockScreen = true,
         )
         LyricPrefs.save(prefs, custom)
 
         val loaded = LyricPrefs.style(prefs)
         assertEquals(34, loaded.maxWidthPercent)
         assertTrue(loaded.marquee)
+        assertTrue(loaded.hideOnLockScreen)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package io.github.afrizz19.statusbarlyric.xposed
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -7,6 +8,7 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.core.view.isVisible
 import io.github.afrizz19.statusbarlyric.api.LrcMuxApiClient
 import io.github.afrizz19.statusbarlyric.api.LyricsRepository
 import io.github.afrizz19.statusbarlyric.media.MediaSessionReader
@@ -52,6 +54,7 @@ object LyricController {
 
     private val repo = LyricsRepository()
     private var reader: MediaSessionReader? = null
+    private var keyguardManager: KeyguardManager? = null
 
     /**
      * SystemUI has several views with id `clock` (status bar, QS header, ...). We inject
@@ -67,6 +70,8 @@ object LyricController {
         var removedClock: TextView? = null
         var lastClockColor: Int? = runCatching { clock.currentTextColor }.getOrNull()
         var lastQsExpanded = false
+        /** True only while this controller actually hid/detached the clock. */
+        var hiddenByUs = false
 
         fun alive() = lyric.get() != null
         fun currentClock(): TextView? = removedClock ?: clock.get()
@@ -104,6 +109,9 @@ object LyricController {
             slots.add(Slot(lyricView, clock))
         }
         if (reader == null) reader = MediaSessionReader(context)
+        if (keyguardManager == null) {
+            keyguardManager = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        }
 
         // A freshly injected view starts hidden; re-apply whatever we're showing.
         shownText?.let { applyToSlots(it) }
@@ -136,6 +144,14 @@ object LyricController {
     private fun update() {
         val now = SystemClock.elapsedRealtime()
         val style = applyStyle()
+
+        if (style.hideOnLockScreen && isLockScreenShowing()) {
+            // Keep cached lyrics across lock/unlock, force a fresh poll upon unlock.
+            lastPollMs = 0L
+            render(null)
+            clearWordProgressOnSlots()
+            return
+        }
 
         // Polling the session is a binder round-trip; between polls the cached snapshot
         // extrapolates its own position, which is what actually drives the line change.
@@ -171,9 +187,12 @@ object LyricController {
         val active = currentEngine.activeLineAt(pos)
         val text = active?.text?.takeIf { it.isNotBlank() }
         render(text)
-        syncMotionLayoutSlots(text)
+        syncSlotStates(text)
         pushWordProgress(style, active, pos, track.speed)
     }
+
+    private fun isLockScreenShowing(): Boolean =
+        runCatching { keyguardManager?.isKeyguardLocked == true }.getOrDefault(false)
 
     private fun clearWordProgressOnSlots() {
         for (slot in slots) slot.lyric.get()?.clearWordProgress()
@@ -343,12 +362,21 @@ object LyricController {
         }
     }
 
-    private fun syncMotionLayoutSlots(text: String?) {
+    private fun syncSlotStates(text: String?) {
         if (text == null) return
         for (slot in slots) {
-            if (!slot.motionLayout) continue
             val expanded = isSlotQsExpanded(slot)
-            if (expanded != slot.lastQsExpanded) {
+            val clockVisible = slot.currentClock()?.isVisible == true
+            if (
+                SlotPolicy.shouldSyncSlot(
+                    text = text,
+                    motionLayout = slot.motionLayout,
+                    qsExpanded = expanded,
+                    lastQsExpanded = slot.lastQsExpanded,
+                    hiddenByUs = slot.hiddenByUs,
+                    clockVisible = clockVisible,
+                )
+            ) {
                 applyToSlot(slot, text)
             }
         }
@@ -360,27 +388,34 @@ object LyricController {
         val expanded = isSlotQsExpanded(slot)
         slot.lastQsExpanded = expanded
 
-        if (text == null) {
-            // Restore the clock only once the lyric has finished fading out.
-            lyric.hideLyric { restoreClock(slot) }
-            return
+        val clockVisible = clock?.isVisible == true
+        when (SlotPolicy.resolveSlotAction(text, slot.motionLayout, expanded, slot.hiddenByUs, clockVisible)) {
+            SlotPolicy.SlotAction.RESTORE_CLOCK -> {
+                if (text != null && slot.motionLayout && expanded) {
+                    // Keep the header clock visible immediately when Quick Settings expands.
+                    restoreClock(slot)
+                }
+                lyric.hideLyric { restoreClock(slot) }
+                return
+            }
+            SlotPolicy.SlotAction.HIDE_LYRIC_ONLY -> {
+                // SystemUI itself keeps this clock GONE (e.g. unused legacy status-bar clock
+                // on split-shade ROMs). Leave the clock untouched and keep our lyric hidden.
+                lyric.hideLyric {}
+                return
+            }
+            SlotPolicy.SlotAction.SHOW_LYRIC -> {
+                slot.hiddenByUs = true
+                if (slot.motionLayout) {
+                    clock?.let { slot.lastClockColor = it.currentTextColor }
+                    detachClock(slot)
+                } else {
+                    clock?.visibility = View.GONE
+                }
+                // The view owns the transition (fade + slide) and the 1-row/2-row choice.
+                lyric.setLyric(text!!)
+            }
         }
-
-        if (slot.motionLayout && expanded) {
-            // Keep the header clock visible when Quick Settings is expanded.
-            restoreClock(slot)
-            lyric.hideLyric { restoreClock(slot) }
-            return
-        }
-
-        if (slot.motionLayout) {
-            clock?.let { slot.lastClockColor = it.currentTextColor }
-            detachClock(slot)
-        } else {
-            clock?.visibility = View.GONE
-        }
-        // The view owns the transition (fade + slide) and the 1-row/2-row choice.
-        lyric.setLyric(text)
     }
 
     private fun detachClock(slot: Slot) {
@@ -395,6 +430,8 @@ object LyricController {
     }
 
     private fun restoreClock(slot: Slot) {
+        if (!slot.hiddenByUs) return
+        slot.hiddenByUs = false
         val clock = slot.currentClock() ?: return
         if (slot.motionLayout) {
             val parent = slot.parent.get()
