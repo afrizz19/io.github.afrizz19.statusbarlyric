@@ -8,6 +8,8 @@ internal object SlotPolicy {
 
     enum class SlotAction { SHOW_LYRIC, HIDE_LYRIC_ONLY, RESTORE_CLOCK }
 
+    enum class ClockTarget { TEXT_CLOCK, COMPOSE_SIBLING }
+
     fun resolveSlotAction(
         text: String?,
         motionLayout: Boolean,
@@ -19,6 +21,16 @@ internal object SlotPolicy {
         motionLayout && qsExpanded -> SlotAction.RESTORE_CLOCK
         !hiddenByUs && !clockVisible -> SlotAction.HIDE_LYRIC_ONLY
         else -> SlotAction.SHOW_LYRIC
+    }
+
+    fun resolveClockTarget(
+        motionLayout: Boolean,
+        textClockVisible: Boolean,
+        hasComposeSibling: Boolean,
+    ): ClockTarget = if (!motionLayout && !textClockVisible && hasComposeSibling) {
+        ClockTarget.COMPOSE_SIBLING
+    } else {
+        ClockTarget.TEXT_CLOCK
     }
 
     fun shouldSyncSlot(

@@ -142,4 +142,52 @@ class SlotPolicyTest {
             ),
         )
     }
+
+    @Test
+    fun `gone non-MotionLayout clock with ComposeView sibling targets ComposeView`() {
+        assertEquals(
+            SlotPolicy.ClockTarget.COMPOSE_SIBLING,
+            SlotPolicy.resolveClockTarget(
+                motionLayout = false,
+                textClockVisible = false,
+                hasComposeSibling = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `visible non-MotionLayout clock keeps targeting TextView even with ComposeView sibling`() {
+        assertEquals(
+            SlotPolicy.ClockTarget.TEXT_CLOCK,
+            SlotPolicy.resolveClockTarget(
+                motionLayout = false,
+                textClockVisible = true,
+                hasComposeSibling = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `gone non-MotionLayout clock without ComposeView sibling stays on TextView`() {
+        assertEquals(
+            SlotPolicy.ClockTarget.TEXT_CLOCK,
+            SlotPolicy.resolveClockTarget(
+                motionLayout = false,
+                textClockVisible = false,
+                hasComposeSibling = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `MotionLayout slot always targets TextView clock`() {
+        assertEquals(
+            SlotPolicy.ClockTarget.TEXT_CLOCK,
+            SlotPolicy.resolveClockTarget(
+                motionLayout = true,
+                textClockVisible = false,
+                hasComposeSibling = true,
+            ),
+        )
+    }
 }

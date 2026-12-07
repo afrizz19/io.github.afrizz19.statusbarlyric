@@ -71,6 +71,7 @@ class SystemUiLyricHook : IXposedHookLoadPackage {
         XposedBridge.log(
             "$TAG: injected into ${parent.javaClass.name} " +
                 "(clockVisible=${clock.isVisible}, " +
+                "composeSibling=${!clock.isVisible && LyricController.findComposeClockSibling(parent) != null}, " +
                 "parentId=${runCatching { parent.resources.getResourceEntryName(parent.id) }.getOrNull()})"
         )
         LyricController.start(clock.context.applicationContext ?: clock.context, lyricView, clock)
