@@ -11,6 +11,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,8 +28,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Slider
@@ -36,10 +41,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +72,11 @@ import androidx.compose.ui.unit.sp
 import io.github.afrizz19.statusbarlyric.BuildConfig
 import io.github.afrizz19.statusbarlyric.api.LrcMuxApiClient
 import io.github.afrizz19.statusbarlyric.prefs.LyricPrefs
+import io.github.afrizz19.statusbarlyric.update.AppUpdateChecker
+import io.github.afrizz19.statusbarlyric.update.UpdateOutcome
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -152,6 +164,9 @@ private fun SetupScreen() {
                 )
             }
         }
+
+        SectionLabel("Updates")
+        UpdatesCard()
 
         Text(
             "No notification access or companion service is needed — SystemUI can " +
@@ -794,3 +809,115 @@ private const val PREVIEW_TEXT = "It's a cruel summer, killing me slow"
 
 /** Where the preview freezes the karaoke sweep, so both colours are visible. */
 private const val PREVIEW_SUNG_FRACTION = 0.55f
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun UpdatesCard() {
+    val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var outcome by remember { mutableStateOf<UpdateOutcome?>(null) }
+
+    fun runCheck() {
+        if (checking) return
+        checking = true
+        scope.launch {
+            outcome = withContext(Dispatchers.IO) { AppUpdateChecker.checkForUpdate() }
+            checking = false
+        }
+    }
+
+    LaunchedEffect(Unit) { runCheck() }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "Installed: v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
+                style = MaterialTheme.typography.titleSmall,
+            )
+
+            if (checking) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                    )
+                    Text(
+                        "Checking GitHub Releases...",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            } else {
+                when (val current = outcome) {
+                    null -> Text(
+                        "Check GitHub Releases to see if a newer APK is published.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    is UpdateOutcome.UpdateAvailable -> Text(
+                        "Update available: v${current.release.version}. Open the download link " +
+                            "in your browser to install the signed release APK.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    is UpdateOutcome.UpToDate -> Text(
+                        "Up to date. Latest published release is v${current.latestVersion}.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    UpdateOutcome.NoReleases -> Text(
+                        "No published releases found on GitHub yet.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    is UpdateOutcome.Failed -> Text(
+                        "Could not check updates: ${current.reason}. Check your internet connection and try again.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val available = (outcome as? UpdateOutcome.UpdateAvailable)?.release
+                if (available != null && !checking) {
+                    Button(
+                        onClick = { runCatching { uriHandler.openUri(available.downloadUrl) } },
+                    ) {
+                        Text("Download v${available.version}")
+                    }
+                    OutlinedButton(
+                        onClick = { runCatching { uriHandler.openUri(available.releasePageUrl) } },
+                    ) {
+                        Text("Release notes")
+                    }
+                    TextButton(onClick = { runCheck() }) {
+                        Text("Check again")
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = { runCheck() },
+                        enabled = !checking,
+                    ) {
+                        Text(
+                            when {
+                                checking -> "Checking..."
+                                outcome is UpdateOutcome.Failed -> "Retry check"
+                                else -> "Check for updates"
+                            },
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            runCatching { uriHandler.openUri(AppUpdateChecker.RELEASES_PAGE_URL) }
+                        },
+                    ) {
+                        Text("GitHub Releases")
+                    }
+                }
+            }
+        }
+    }
+}
