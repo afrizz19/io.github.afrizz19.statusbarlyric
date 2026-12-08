@@ -137,6 +137,7 @@ object LyricController {
     private var lastPollMs = 0L
 
     private var getProgressMethod: Method? = null
+    private var getProgressClass: Class<*>? = null
 
     fun start(context: Context, lyricView: LyricView, clock: TextView) {
         slots.removeAll { !it.alive() }
@@ -392,40 +393,52 @@ object LyricController {
     }
 
     private fun applyToSlots(text: String?) {
+        val expanded = isQsExpanded()
         for (slot in slots) {
-            applyToSlot(slot, text)
+            applyToSlot(slot, text, expanded)
         }
     }
 
     private fun syncSlotStates(text: String?) {
         if (text == null) return
+        val expanded = isQsExpanded()
         for (slot in slots) {
-            val expanded = isSlotQsExpanded(slot)
+            val parentVisible = slot.parent.get()?.isVisible == true
             val clockVisible = slot.targetView()?.isVisible == true
             if (
                 SlotPolicy.shouldSyncSlot(
                     text = text,
                     motionLayout = slot.motionLayout,
+                    parentVisible = parentVisible,
                     qsExpanded = expanded,
                     lastQsExpanded = slot.lastQsExpanded,
                     hiddenByUs = slot.hiddenByUs,
                     clockVisible = clockVisible,
                 )
             ) {
-                applyToSlot(slot, text)
+                applyToSlot(slot, text, expanded)
             }
         }
     }
 
-    private fun applyToSlot(slot: Slot, text: String?) {
+    private fun applyToSlot(slot: Slot, text: String?, expanded: Boolean) {
         val lyric = slot.lyric.get() ?: return
         val clock = slot.currentClock()
         val target = slot.targetView()
-        val expanded = isSlotQsExpanded(slot)
+        val parentVisible = slot.parent.get()?.isVisible == true
         slot.lastQsExpanded = expanded
 
         val clockVisible = target?.isVisible == true
-        when (SlotPolicy.resolveSlotAction(text, slot.motionLayout, expanded, slot.hiddenByUs, clockVisible)) {
+        when (
+            SlotPolicy.resolveSlotAction(
+                text = text,
+                motionLayout = slot.motionLayout,
+                parentVisible = parentVisible,
+                qsExpanded = expanded,
+                hiddenByUs = slot.hiddenByUs,
+                clockVisible = clockVisible,
+            )
+        ) {
             SlotPolicy.SlotAction.RESTORE_CLOCK -> {
                 if (text != null && slot.motionLayout && expanded) {
                     // Keep the header clock visible immediately when Quick Settings expands.
@@ -435,8 +448,8 @@ object LyricController {
                 return
             }
             SlotPolicy.SlotAction.HIDE_LYRIC_ONLY -> {
-                // SystemUI itself keeps this clock GONE (e.g. unused legacy status-bar clock
-                // on XML split-shade ROMs). Leave the clock untouched and keep our lyric hidden.
+                // SystemUI itself keeps this clock GONE (or the MotionLayout QS header is
+                // collapsed/INVISIBLE). Leave the clock untouched and keep our lyric hidden.
                 lyric.hideLyric {}
                 return
             }
@@ -487,15 +500,23 @@ object LyricController {
         }
     }
 
-    private fun isSlotQsExpanded(slot: Slot): Boolean {
-        if (!slot.motionLayout) return false
-        val parent = slot.parent.get() ?: return false
-        val progress = runCatching {
-            val method = getProgressMethod?.takeIf { it.declaringClass.isInstance(parent) }
-                ?: parent.javaClass.getMethod("getProgress").also { getProgressMethod = it }
-            (method.invoke(parent) as? Float) ?: 0f
-        }.getOrDefault(0f)
-        return progress > 0.5f
+    private fun isQsExpanded(): Boolean = slots.any { slot ->
+        if (!slot.motionLayout) return@any false
+        val parent = slot.parent.get() ?: return@any false
+        if (!parent.isVisible) return@any false
+        val progress = readMotionProgress(parent)
+        // On R8-stripped builds (e.g. Neoteric CLO), MotionLayout.getProgress() is removed;
+        // when the MotionLayout QS header container itself becomes visible, QS is open.
+        progress == null || progress > 0.5f
+    }
+
+    private fun readMotionProgress(parent: ViewGroup): Float? {
+        if (getProgressClass !== parent.javaClass) {
+            getProgressClass = parent.javaClass
+            getProgressMethod = runCatching { parent.javaClass.getMethod("getProgress") }.getOrNull()
+        }
+        val method = getProgressMethod ?: return null
+        return runCatching { method.invoke(parent) as? Float }.getOrNull()
     }
 
     internal fun findComposeClockSibling(parent: ViewGroup): View? {

@@ -13,12 +13,15 @@ internal object SlotPolicy {
     fun resolveSlotAction(
         text: String?,
         motionLayout: Boolean,
+        parentVisible: Boolean,
         qsExpanded: Boolean,
         hiddenByUs: Boolean,
         clockVisible: Boolean,
     ): SlotAction = when {
         text == null -> SlotAction.RESTORE_CLOCK
-        motionLayout && qsExpanded -> SlotAction.RESTORE_CLOCK
+        qsExpanded -> SlotAction.RESTORE_CLOCK
+        motionLayout && !parentVisible ->
+            if (hiddenByUs) SlotAction.RESTORE_CLOCK else SlotAction.HIDE_LYRIC_ONLY
         !hiddenByUs && !clockVisible -> SlotAction.HIDE_LYRIC_ONLY
         else -> SlotAction.SHOW_LYRIC
     }
@@ -36,16 +39,18 @@ internal object SlotPolicy {
     fun shouldSyncSlot(
         text: String?,
         motionLayout: Boolean,
+        parentVisible: Boolean,
         qsExpanded: Boolean,
         lastQsExpanded: Boolean,
         hiddenByUs: Boolean,
         clockVisible: Boolean,
     ): Boolean {
         if (text == null) return false
-        if (motionLayout && qsExpanded != lastQsExpanded) return true
-        // When Quick Settings is expanded in MotionLayout, the header clock is intentionally
-        // visible — do not re-trigger hideLyric on every tick while it fades out.
-        if (motionLayout && qsExpanded) return false
+        if (qsExpanded != lastQsExpanded) return true
+        // When Quick Settings is expanded, clocks are intentionally visible; do not
+        // re-trigger hideLyric on every tick while the lyric fades out.
+        if (qsExpanded) return false
+        if (motionLayout && !parentVisible) return hiddenByUs
         return (!hiddenByUs || !motionLayout) && clockVisible
     }
 }
