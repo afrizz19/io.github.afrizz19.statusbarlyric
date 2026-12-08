@@ -113,6 +113,7 @@ object LyricController {
     }
 
     private val slots = mutableListOf<Slot>()
+    private val motionHeaders = mutableListOf<WeakReference<ViewGroup>>()
 
     private val lyricsCache = object : LinkedHashMap<String, LyricSyncEngine>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LyricSyncEngine>): Boolean =
@@ -138,6 +139,13 @@ object LyricController {
 
     private var getProgressMethod: Method? = null
     private var getProgressClass: Class<*>? = null
+
+    fun observeQsHeader(parent: ViewGroup) {
+        motionHeaders.removeAll { it.get() == null }
+        if (motionHeaders.none { it.get() === parent }) {
+            motionHeaders.add(WeakReference(parent))
+        }
+    }
 
     fun start(context: Context, lyricView: LyricView, clock: TextView) {
         slots.removeAll { !it.alive() }
@@ -403,7 +411,7 @@ object LyricController {
         if (text == null) return
         val expanded = isQsExpanded()
         for (slot in slots) {
-            val parentVisible = slot.parent.get()?.isVisible == true
+            val parentVisible = isViewShown(slot.parent.get())
             val clockVisible = slot.targetView()?.isVisible == true
             if (
                 SlotPolicy.shouldSyncSlot(
@@ -425,7 +433,7 @@ object LyricController {
         val lyric = slot.lyric.get() ?: return
         val clock = slot.currentClock()
         val target = slot.targetView()
-        val parentVisible = slot.parent.get()?.isVisible == true
+        val parentVisible = isViewShown(slot.parent.get())
         slot.lastQsExpanded = expanded
 
         val clockVisible = target?.isVisible == true
@@ -500,15 +508,32 @@ object LyricController {
         }
     }
 
-    private fun isQsExpanded(): Boolean = slots.any { slot ->
-        if (!slot.motionLayout) return@any false
-        val parent = slot.parent.get() ?: return@any false
-        if (!parent.isVisible) return@any false
-        val progress = readMotionProgress(parent)
-        // On R8-stripped builds (e.g. Neoteric CLO), MotionLayout.getProgress() is removed;
-        // when the MotionLayout QS header container itself becomes visible, QS is open.
-        progress == null || progress > 0.5f
+    private fun isQsExpanded(): Boolean {
+        motionHeaders.removeAll { it.get() == null }
+        val headerExpanded = motionHeaders.any { ref ->
+            val parent = ref.get() ?: return@any false
+            isMotionHeaderExpanded(parent)
+        }
+        if (headerExpanded) return true
+        return slots.any { slot ->
+            if (!slot.motionLayout) return@any false
+            val parent = slot.parent.get() ?: return@any false
+            isMotionHeaderExpanded(parent)
+        }
     }
+
+    private fun isMotionHeaderExpanded(parent: ViewGroup): Boolean {
+        if (!isViewShown(parent)) return false
+        val progress = readMotionProgress(parent)
+        return SlotPolicy.isMotionHeaderExpanded(
+            parentShown = true,
+            parentAlpha = parent.alpha,
+            motionProgress = progress,
+        )
+    }
+
+    private fun isViewShown(view: View?): Boolean =
+        view != null && view.isShown && view.alpha > SlotPolicy.ALPHA_VISIBLE_THRESHOLD
 
     private fun readMotionProgress(parent: ViewGroup): Float? {
         if (getProgressClass !== parent.javaClass) {
@@ -527,7 +552,7 @@ object LyricController {
         return null
     }
 
-    private fun isMotionLayoutParent(view: ViewGroup?): Boolean =
+    internal fun isMotionLayoutParent(view: ViewGroup?): Boolean =
         hasClassName(view, MOTION_LAYOUT_CLASS)
 
     private fun hasClassName(view: View?, className: String): Boolean {

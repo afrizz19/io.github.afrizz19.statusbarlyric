@@ -274,4 +274,47 @@ class SlotPolicyTest {
             ),
         )
     }
+
+    @Test
+    fun `hidden ancestor MotionLayout header is not treated as expanded even when R8 strips getProgress`() {
+        assertFalse(
+            SlotPolicy.isMotionHeaderExpanded(
+                parentShown = false,
+                parentAlpha = 1f,
+                motionProgress = null,
+            ),
+        )
+        assertFalse(
+            SlotPolicy.isMotionHeaderExpanded(
+                parentShown = true,
+                parentAlpha = 0f,
+                motionProgress = null,
+            ),
+        )
+    }
+
+    @Test
+    fun `shown MotionLayout header uses progress when present and defaults to expanded when R8-stripped`() {
+        assertFalse(
+            SlotPolicy.isMotionHeaderExpanded(
+                parentShown = true,
+                parentAlpha = 1f,
+                motionProgress = 0.0f,
+            ),
+        )
+        assertTrue(
+            SlotPolicy.isMotionHeaderExpanded(
+                parentShown = true,
+                parentAlpha = 1f,
+                motionProgress = 0.75f,
+            ),
+        )
+        assertTrue(
+            SlotPolicy.isMotionHeaderExpanded(
+                parentShown = true,
+                parentAlpha = 1f,
+                motionProgress = null,
+            ),
+        )
+    }
 }

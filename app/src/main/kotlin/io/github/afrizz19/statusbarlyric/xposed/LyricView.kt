@@ -800,11 +800,15 @@ class LyricView(context: Context) : TextView(context) {
     /** Fades the lyric out, then hides it and runs [onHidden] (used to restore the clock). */
     fun hideLyric(onHidden: () -> Unit) {
         disarmSmoothLoop()
-        if (!isVisible) {
+        if (!isVisible || (currentLyric == null && text.isNullOrEmpty())) {
+            anim?.cancel()
             currentLyric = null
             renderedTargetLyric = null
+            visibility = GONE
+            text = ""
             stopMarquee()
             onHidden()
+            decidedWidth = -1
             return
         }
         currentLyric = null

@@ -62,6 +62,15 @@ class SystemUiLyricHook : IXposedHookLoadPackage {
 
         val parent = clock.parent as? ViewGroup ?: return
 
+        if (LyricController.isMotionLayoutParent(parent)) {
+            LyricController.observeQsHeader(parent)
+            XposedBridge.log(
+                "$TAG: observing ${parent.javaClass.name} as QS header " +
+                    "(parentId=${runCatching { parent.resources.getResourceEntryName(parent.id) }.getOrNull()})"
+            )
+            return
+        }
+
         // Idempotent: onAttachedToWindow fires again after every SystemUI relayout.
         if (parent.findViewWithTag<View>(LyricView.TAG_LYRIC) != null) return
 
