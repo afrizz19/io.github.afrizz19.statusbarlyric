@@ -19,3 +19,8 @@
 
 # Diagnostic logs
 /_diag/
+
+# Local signing keystores (keep secret, never commit)
+*.jks
+*.keystore
+/keystore/

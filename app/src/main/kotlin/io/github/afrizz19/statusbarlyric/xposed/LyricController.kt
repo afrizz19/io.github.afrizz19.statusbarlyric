@@ -48,6 +48,7 @@ object LyricController {
     private const val RETRY_COOLDOWN_MS = 15_000L
     private const val MAX_FETCH_RETRIES = 2
     private const val MOTION_LAYOUT_CLASS = "androidx.constraintlayout.motion.widget.MotionLayout"
+    private const val COMPOSE_VIEW_CLASS = "androidx.compose.ui.platform.ComposeView"
 
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "lyric-fetch") }
@@ -68,6 +69,8 @@ object LyricController {
         val motionLayout = isMotionLayoutParent(clock.parent as? ViewGroup)
         var originalIndex = (clock.parent as? ViewGroup)?.indexOfChild(clock) ?: -1
         var removedClock: TextView? = null
+        var composeClock: WeakReference<View>? = null
+        var hiddenView: WeakReference<View>? = null
         var lastClockColor: Int? = runCatching { clock.currentTextColor }.getOrNull()
         var lastQsExpanded = false
         /** True only while this controller actually hid/detached the clock. */
@@ -75,9 +78,42 @@ object LyricController {
 
         fun alive() = lyric.get() != null
         fun currentClock(): TextView? = removedClock ?: clock.get()
+
+        fun targetView(): View? {
+            if (motionLayout) return currentClock()
+            val container = parent.get()
+            if (hiddenByUs) {
+                val prev = hiddenView?.get()
+                if (prev != null && (container == null || prev.parent === container)) {
+                    return prev
+                }
+            }
+            val textClock = currentClock() ?: return null
+            val sibling = if (!textClock.isVisible) resolveComposeSibling() else null
+            return when (
+                SlotPolicy.resolveClockTarget(
+                    motionLayout = false,
+                    textClockVisible = textClock.isVisible,
+                    hasComposeSibling = sibling != null,
+                )
+            ) {
+                SlotPolicy.ClockTarget.COMPOSE_SIBLING -> sibling
+                SlotPolicy.ClockTarget.TEXT_CLOCK -> textClock
+            }
+        }
+
+        private fun resolveComposeSibling(): View? {
+            val container = parent.get() ?: return null
+            val cached = composeClock?.get()
+            if (cached != null && cached.parent === container) return cached
+            val found = findComposeClockSibling(container)
+            composeClock = found?.let { WeakReference(it) }
+            return found
+        }
     }
 
     private val slots = mutableListOf<Slot>()
+    private val motionHeaders = mutableListOf<WeakReference<ViewGroup>>()
 
     private val lyricsCache = object : LinkedHashMap<String, LyricSyncEngine>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LyricSyncEngine>): Boolean =
@@ -102,6 +138,14 @@ object LyricController {
     private var lastPollMs = 0L
 
     private var getProgressMethod: Method? = null
+    private var getProgressClass: Class<*>? = null
+
+    fun observeQsHeader(parent: ViewGroup) {
+        motionHeaders.removeAll { it.get() == null }
+        if (motionHeaders.none { it.get() === parent }) {
+            motionHeaders.add(WeakReference(parent))
+        }
+    }
 
     fun start(context: Context, lyricView: LyricView, clock: TextView) {
         slots.removeAll { !it.alive() }
@@ -357,39 +401,52 @@ object LyricController {
     }
 
     private fun applyToSlots(text: String?) {
+        val expanded = isQsExpanded()
         for (slot in slots) {
-            applyToSlot(slot, text)
+            applyToSlot(slot, text, expanded)
         }
     }
 
     private fun syncSlotStates(text: String?) {
         if (text == null) return
+        val expanded = isQsExpanded()
         for (slot in slots) {
-            val expanded = isSlotQsExpanded(slot)
-            val clockVisible = slot.currentClock()?.isVisible == true
+            val parentVisible = isViewShown(slot.parent.get())
+            val clockVisible = slot.targetView()?.isVisible == true
             if (
                 SlotPolicy.shouldSyncSlot(
                     text = text,
                     motionLayout = slot.motionLayout,
+                    parentVisible = parentVisible,
                     qsExpanded = expanded,
                     lastQsExpanded = slot.lastQsExpanded,
                     hiddenByUs = slot.hiddenByUs,
                     clockVisible = clockVisible,
                 )
             ) {
-                applyToSlot(slot, text)
+                applyToSlot(slot, text, expanded)
             }
         }
     }
 
-    private fun applyToSlot(slot: Slot, text: String?) {
+    private fun applyToSlot(slot: Slot, text: String?, expanded: Boolean) {
         val lyric = slot.lyric.get() ?: return
         val clock = slot.currentClock()
-        val expanded = isSlotQsExpanded(slot)
+        val target = slot.targetView()
+        val parentVisible = isViewShown(slot.parent.get())
         slot.lastQsExpanded = expanded
 
-        val clockVisible = clock?.isVisible == true
-        when (SlotPolicy.resolveSlotAction(text, slot.motionLayout, expanded, slot.hiddenByUs, clockVisible)) {
+        val clockVisible = target?.isVisible == true
+        when (
+            SlotPolicy.resolveSlotAction(
+                text = text,
+                motionLayout = slot.motionLayout,
+                parentVisible = parentVisible,
+                qsExpanded = expanded,
+                hiddenByUs = slot.hiddenByUs,
+                clockVisible = clockVisible,
+            )
+        ) {
             SlotPolicy.SlotAction.RESTORE_CLOCK -> {
                 if (text != null && slot.motionLayout && expanded) {
                     // Keep the header clock visible immediately when Quick Settings expands.
@@ -399,18 +456,20 @@ object LyricController {
                 return
             }
             SlotPolicy.SlotAction.HIDE_LYRIC_ONLY -> {
-                // SystemUI itself keeps this clock GONE (e.g. unused legacy status-bar clock
-                // on split-shade ROMs). Leave the clock untouched and keep our lyric hidden.
+                // SystemUI itself keeps this clock GONE (or the MotionLayout QS header is
+                // collapsed/INVISIBLE). Leave the clock untouched and keep our lyric hidden.
                 lyric.hideLyric {}
                 return
             }
             SlotPolicy.SlotAction.SHOW_LYRIC -> {
-                slot.hiddenByUs = true
                 if (slot.motionLayout) {
+                    slot.hiddenByUs = true
                     clock?.let { slot.lastClockColor = it.currentTextColor }
                     detachClock(slot)
-                } else {
-                    clock?.visibility = View.GONE
+                } else if (target != null) {
+                    slot.hiddenByUs = true
+                    slot.hiddenView = WeakReference(target)
+                    target.visibility = View.GONE
                 }
                 // The view owns the transition (fade + slide) and the 1-row/2-row choice.
                 lyric.setLyric(text!!)
@@ -432,8 +491,8 @@ object LyricController {
     private fun restoreClock(slot: Slot) {
         if (!slot.hiddenByUs) return
         slot.hiddenByUs = false
-        val clock = slot.currentClock() ?: return
         if (slot.motionLayout) {
+            val clock = slot.currentClock() ?: return
             val parent = slot.parent.get()
             if (parent != null && clock.parent == null) {
                 val insertAt = slot.originalIndex.coerceIn(0, parent.childCount)
@@ -441,25 +500,65 @@ object LyricController {
             }
             slot.removedClock = null
             clock.alpha = 1f
+            clock.visibility = View.VISIBLE
+        } else {
+            val target = slot.hiddenView?.get() ?: slot.currentClock()
+            slot.hiddenView = null
+            target?.visibility = View.VISIBLE
         }
-        clock.visibility = View.VISIBLE
     }
 
-    private fun isSlotQsExpanded(slot: Slot): Boolean {
-        if (!slot.motionLayout) return false
-        val parent = slot.parent.get() ?: return false
-        val progress = runCatching {
-            val method = getProgressMethod?.takeIf { it.declaringClass.isInstance(parent) }
-                ?: parent.javaClass.getMethod("getProgress").also { getProgressMethod = it }
-            (method.invoke(parent) as? Float) ?: 0f
-        }.getOrDefault(0f)
-        return progress > 0.5f
+    private fun isQsExpanded(): Boolean {
+        motionHeaders.removeAll { it.get() == null }
+        val headerExpanded = motionHeaders.any { ref ->
+            val parent = ref.get() ?: return@any false
+            isMotionHeaderExpanded(parent)
+        }
+        if (headerExpanded) return true
+        return slots.any { slot ->
+            if (!slot.motionLayout) return@any false
+            val parent = slot.parent.get() ?: return@any false
+            isMotionHeaderExpanded(parent)
+        }
     }
 
-    private fun isMotionLayoutParent(view: ViewGroup?): Boolean {
+    private fun isMotionHeaderExpanded(parent: ViewGroup): Boolean {
+        if (!isViewShown(parent)) return false
+        val progress = readMotionProgress(parent)
+        return SlotPolicy.isMotionHeaderExpanded(
+            parentShown = true,
+            parentAlpha = parent.alpha,
+            motionProgress = progress,
+        )
+    }
+
+    private fun isViewShown(view: View?): Boolean =
+        view != null && view.isShown && view.alpha > SlotPolicy.ALPHA_VISIBLE_THRESHOLD
+
+    private fun readMotionProgress(parent: ViewGroup): Float? {
+        if (getProgressClass !== parent.javaClass) {
+            getProgressClass = parent.javaClass
+            getProgressMethod = runCatching { parent.javaClass.getMethod("getProgress") }.getOrNull()
+        }
+        val method = getProgressMethod ?: return null
+        return runCatching { method.invoke(parent) as? Float }.getOrNull()
+    }
+
+    internal fun findComposeClockSibling(parent: ViewGroup): View? {
+        for (i in 0 until parent.childCount) {
+            val child = parent.getChildAt(i)
+            if (hasClassName(child, COMPOSE_VIEW_CLASS)) return child
+        }
+        return null
+    }
+
+    internal fun isMotionLayoutParent(view: ViewGroup?): Boolean =
+        hasClassName(view, MOTION_LAYOUT_CLASS)
+
+    private fun hasClassName(view: View?, className: String): Boolean {
         var cls: Class<*>? = view?.javaClass
         while (cls != null) {
-            if (cls.name == MOTION_LAYOUT_CLASS) return true
+            if (cls.name == className) return true
             cls = cls.superclass
         }
         return false

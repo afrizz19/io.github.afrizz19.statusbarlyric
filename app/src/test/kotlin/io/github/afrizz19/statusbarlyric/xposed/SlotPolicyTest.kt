@@ -14,6 +14,7 @@ class SlotPolicyTest {
             SlotPolicy.resolveSlotAction(
                 text = "Hello",
                 motionLayout = true,
+                parentVisible = true,
                 qsExpanded = false,
                 hiddenByUs = false,
                 clockVisible = true,
@@ -28,6 +29,7 @@ class SlotPolicyTest {
             SlotPolicy.resolveSlotAction(
                 text = "Hello",
                 motionLayout = false,
+                parentVisible = true,
                 qsExpanded = false,
                 hiddenByUs = false,
                 clockVisible = false,
@@ -42,6 +44,7 @@ class SlotPolicyTest {
             SlotPolicy.resolveSlotAction(
                 text = "Next line",
                 motionLayout = false,
+                parentVisible = true,
                 qsExpanded = false,
                 hiddenByUs = true,
                 clockVisible = false,
@@ -50,13 +53,51 @@ class SlotPolicyTest {
     }
 
     @Test
-    fun `qs expansion in MotionLayout restores header clock`() {
+    fun `qs expansion restores clock for both MotionLayout and non-MotionLayout slots`() {
         assertEquals(
             SlotPolicy.SlotAction.RESTORE_CLOCK,
             SlotPolicy.resolveSlotAction(
                 text = "Hello",
                 motionLayout = true,
+                parentVisible = true,
                 qsExpanded = true,
+                hiddenByUs = true,
+                clockVisible = false,
+            ),
+        )
+        assertEquals(
+            SlotPolicy.SlotAction.RESTORE_CLOCK,
+            SlotPolicy.resolveSlotAction(
+                text = "Hello",
+                motionLayout = false,
+                parentVisible = true,
+                qsExpanded = true,
+                hiddenByUs = true,
+                clockVisible = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `invisible MotionLayout QS header does not detach clock when collapsed`() {
+        assertEquals(
+            SlotPolicy.SlotAction.HIDE_LYRIC_ONLY,
+            SlotPolicy.resolveSlotAction(
+                text = "Hello",
+                motionLayout = true,
+                parentVisible = false,
+                qsExpanded = false,
+                hiddenByUs = false,
+                clockVisible = true,
+            ),
+        )
+        assertEquals(
+            SlotPolicy.SlotAction.RESTORE_CLOCK,
+            SlotPolicy.resolveSlotAction(
+                text = "Hello",
+                motionLayout = true,
+                parentVisible = false,
+                qsExpanded = false,
                 hiddenByUs = true,
                 clockVisible = false,
             ),
@@ -70,6 +111,7 @@ class SlotPolicyTest {
             SlotPolicy.resolveSlotAction(
                 text = null,
                 motionLayout = false,
+                parentVisible = true,
                 qsExpanded = false,
                 hiddenByUs = true,
                 clockVisible = false,
@@ -78,11 +120,23 @@ class SlotPolicyTest {
     }
 
     @Test
-    fun `staying expanded in MotionLayout does not re-trigger hideLyric on visible header clock`() {
+    fun `staying expanded does not re-trigger hideLyric on visible clocks`() {
         assertFalse(
             SlotPolicy.shouldSyncSlot(
                 text = "Hello",
                 motionLayout = true,
+                parentVisible = true,
+                qsExpanded = true,
+                lastQsExpanded = true,
+                hiddenByUs = false,
+                clockVisible = true,
+            ),
+        )
+        assertFalse(
+            SlotPolicy.shouldSyncSlot(
+                text = "Hello",
+                motionLayout = false,
+                parentVisible = true,
                 qsExpanded = true,
                 lastQsExpanded = true,
                 hiddenByUs = false,
@@ -92,11 +146,12 @@ class SlotPolicyTest {
     }
 
     @Test
-    fun `expanding or collapsing MotionLayout triggers slot sync`() {
+    fun `expanding or collapsing QS triggers slot sync for both MotionLayout and Compose slots`() {
         assertTrue(
             SlotPolicy.shouldSyncSlot(
                 text = "Hello",
                 motionLayout = true,
+                parentVisible = true,
                 qsExpanded = true,
                 lastQsExpanded = false,
                 hiddenByUs = true,
@@ -106,9 +161,36 @@ class SlotPolicyTest {
         assertTrue(
             SlotPolicy.shouldSyncSlot(
                 text = "Hello",
-                motionLayout = true,
+                motionLayout = false,
+                parentVisible = true,
+                qsExpanded = true,
+                lastQsExpanded = false,
+                hiddenByUs = true,
+                clockVisible = false,
+            ),
+        )
+        assertTrue(
+            SlotPolicy.shouldSyncSlot(
+                text = "Hello",
+                motionLayout = false,
+                parentVisible = true,
                 qsExpanded = false,
                 lastQsExpanded = true,
+                hiddenByUs = false,
+                clockVisible = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `invisible MotionLayout header does not trigger sync when clock was never hidden`() {
+        assertFalse(
+            SlotPolicy.shouldSyncSlot(
+                text = "Hello",
+                motionLayout = true,
+                parentVisible = false,
+                qsExpanded = false,
+                lastQsExpanded = false,
                 hiddenByUs = false,
                 clockVisible = true,
             ),
@@ -121,6 +203,7 @@ class SlotPolicyTest {
             SlotPolicy.shouldSyncSlot(
                 text = "Hello",
                 motionLayout = true,
+                parentVisible = true,
                 qsExpanded = false,
                 lastQsExpanded = false,
                 hiddenByUs = true,
@@ -135,10 +218,102 @@ class SlotPolicyTest {
             SlotPolicy.shouldSyncSlot(
                 text = "Hello",
                 motionLayout = false,
+                parentVisible = true,
                 qsExpanded = false,
                 lastQsExpanded = false,
                 hiddenByUs = true,
                 clockVisible = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `gone non-MotionLayout clock with ComposeView sibling targets ComposeView`() {
+        assertEquals(
+            SlotPolicy.ClockTarget.COMPOSE_SIBLING,
+            SlotPolicy.resolveClockTarget(
+                motionLayout = false,
+                textClockVisible = false,
+                hasComposeSibling = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `visible non-MotionLayout clock keeps targeting TextView even with ComposeView sibling`() {
+        assertEquals(
+            SlotPolicy.ClockTarget.TEXT_CLOCK,
+            SlotPolicy.resolveClockTarget(
+                motionLayout = false,
+                textClockVisible = true,
+                hasComposeSibling = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `gone non-MotionLayout clock without ComposeView sibling stays on TextView`() {
+        assertEquals(
+            SlotPolicy.ClockTarget.TEXT_CLOCK,
+            SlotPolicy.resolveClockTarget(
+                motionLayout = false,
+                textClockVisible = false,
+                hasComposeSibling = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `MotionLayout slot always targets TextView clock`() {
+        assertEquals(
+            SlotPolicy.ClockTarget.TEXT_CLOCK,
+            SlotPolicy.resolveClockTarget(
+                motionLayout = true,
+                textClockVisible = false,
+                hasComposeSibling = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `hidden ancestor MotionLayout header is not treated as expanded even when R8 strips getProgress`() {
+        assertFalse(
+            SlotPolicy.isMotionHeaderExpanded(
+                parentShown = false,
+                parentAlpha = 1f,
+                motionProgress = null,
+            ),
+        )
+        assertFalse(
+            SlotPolicy.isMotionHeaderExpanded(
+                parentShown = true,
+                parentAlpha = 0f,
+                motionProgress = null,
+            ),
+        )
+    }
+
+    @Test
+    fun `shown MotionLayout header uses progress when present and defaults to expanded when R8-stripped`() {
+        assertFalse(
+            SlotPolicy.isMotionHeaderExpanded(
+                parentShown = true,
+                parentAlpha = 1f,
+                motionProgress = 0.0f,
+            ),
+        )
+        assertTrue(
+            SlotPolicy.isMotionHeaderExpanded(
+                parentShown = true,
+                parentAlpha = 1f,
+                motionProgress = 0.75f,
+            ),
+        )
+        assertTrue(
+            SlotPolicy.isMotionHeaderExpanded(
+                parentShown = true,
+                parentAlpha = 1f,
+                motionProgress = null,
             ),
         )
     }
