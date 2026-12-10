@@ -27,12 +27,4 @@ data class TrackInfo(
         val est = positionMs + (delta * rate).toLong()
         return if (durationMs > 0) est.coerceAtMost(durationMs) else est
     }
-
-    companion object {
-        const val PKG_SPOTIFY = "com.spotify.music"
-        const val PKG_YT_MUSIC = "com.google.android.apps.youtube.music"
-        const val PKG_YT_MUSIC_REVANCED = "app.revanced.android.apps.youtube.music"
-
-        val SUPPORTED_PACKAGES = setOf(PKG_SPOTIFY, PKG_YT_MUSIC, PKG_YT_MUSIC_REVANCED)
-    }
 }

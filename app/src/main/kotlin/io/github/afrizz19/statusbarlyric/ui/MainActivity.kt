@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -115,6 +116,7 @@ private fun SetupScreen() {
             // Before the scroll, so the viewport itself is inset: the status bar and
             // gesture bar never overlap the content, scrolled or not.
             .windowInsetsPadding(WindowInsets.systemBars)
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -131,6 +133,7 @@ private fun SetupScreen() {
         ModeSetting(style) { update(it) }
         LayoutSetting(style) { update(it) }
         LockScreenSetting(style) { update(it) }
+        MediaSourceSetting(style) { update(it) }
         ColorSetting(style) { update(it) }
         ShadowSetting(style) { update(it) }
         OutlineSetting(style) { update(it) }
@@ -150,8 +153,9 @@ private fun SetupScreen() {
         Step(
             3,
             "Play a song",
-            "YouTube Music (incl. ReVanced) or Spotify. The lyric replaces the " +
-                "clock while a line is showing, and the clock returns when playback stops.",
+            "Play a track in any music player (Spotify, YouTube Music, Apple Music, Poweramp, " +
+                "Musicolet, etc.). Lyrics replace the clock while playing, and the clock returns " +
+                "when playback pauses or stops.",
         )
 
         Card(modifier = Modifier.padding(top = 4.dp)) {
@@ -330,6 +334,34 @@ private fun LockScreenSetting(style: LyricPrefs.Style, onChange: (LyricPrefs.Sty
             }
             Text(
                 "Keep the regular status bar clock visible while the device is locked.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MediaSourceSetting(style: LyricPrefs.Style, onChange: (LyricPrefs.Style) -> Unit) {
+    Card {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ToggleHeader("Ignore browsers & video apps", style.ignoreVideoApps) {
+                onChange(style.copy(ignoreVideoApps = it))
+            }
+            Text(
+                "Skips web browsers, short-form video apps, and video playback so only music " +
+                    "players trigger lyrics. Turn off to allow web players too.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedTextField(
+                value = style.blockedPackagesRaw,
+                onValueChange = { onChange(style.copy(blockedPackagesRaw = it)) },
+                label = { Text("Blocked package names (optional)") },
+                placeholder = { Text("com.example.video, org.example.radio") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                "Comma-separated Android package IDs to skip even when playing audio.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }

@@ -2,19 +2,21 @@ package io.github.afrizz19.statusbarlyric.media
 
 import android.content.ComponentName
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.SystemClock
 import android.util.Log
+import io.github.afrizz19.statusbarlyric.prefs.LyricPrefs
 
 /**
  * Reads the currently playing track from active media sessions.
  *
  * Inside the SystemUI process (where the Xposed hook runs) SystemUI already holds
  * MEDIA_CONTENT_CONTROL, so [notificationListener] can be left null and
- * `getActiveSessions(null)` just works — no NotificationListenerService required.
+ * `getActiveSessions(null)` works without NotificationListenerService.
  */
 class MediaSessionReader(
     context: Context,
@@ -24,11 +26,17 @@ class MediaSessionReader(
     private val sessionManager: MediaSessionManager? =
         context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
 
+    private var cachedBlockedRaw: String? = null
+    private var cachedBlockedSet: Set<String> = emptySet()
+
     /**
-     * @return the most relevant supported track (prefers a playing session with metadata), or null
-     *         if no supported session is active or permission is missing.
+     * Picks the highest-priority active session (preferring actively playing music with valid
+     * title and artist metadata), or null if no eligible session is active.
      */
-    fun readActiveTrack(): TrackInfo? {
+    fun readActiveTrack(
+        ignoreVideoApps: Boolean = LyricPrefs.DEF_IGNORE_VIDEO_APPS,
+        blockedPackagesRaw: String = "",
+    ): TrackInfo? {
         val manager = sessionManager ?: return null
         val controllers = try {
             manager.getActiveSessions(notificationListener)
@@ -36,59 +44,80 @@ class MediaSessionReader(
             Log.w(TAG, "Not permitted to read media sessions", e)
             return null
         }
+        if (controllers.isEmpty()) return null
 
-        val supported = controllers.filter { it.packageName in TrackInfo.SUPPORTED_PACKAGES }
-        if (supported.isEmpty()) return null
+        val blocked = resolveBlockedSet(blockedPackagesRaw)
+        val candidates = controllers.map { it.toCandidate() }
+        val chosenIdx = MediaSessionPolicy.selectIndex(
+            candidates = candidates,
+            ignoreVideoApps = ignoreVideoApps,
+            blockedPackages = blocked,
+        ) ?: return null
 
-        // Prefer an actively playing controller that already has metadata; else the first
-        // supported controller with metadata.
-        val candidates = supported.filter { it.hasMetadataSafe() }
-        val chosen = candidates.firstOrNull { it.isPlayingSafe() }
-            ?: candidates.firstOrNull()
-            ?: return null
-        return chosen.toTrackInfo()
+        return controllers[chosenIdx].toTrackInfo()
     }
 
-    private fun MediaController.hasMetadataSafe(): Boolean = try {
-        metadata != null
-    } catch (_: RuntimeException) {
-        false
+    private fun resolveBlockedSet(raw: String): Set<String> {
+        if (raw != cachedBlockedRaw) {
+            cachedBlockedRaw = raw
+            cachedBlockedSet = LyricPrefs.parsePackageList(raw)
+        }
+        return cachedBlockedSet
     }
 
-    private fun MediaController.isPlayingSafe(): Boolean = try {
-        playbackState?.state == PlaybackState.STATE_PLAYING
-    } catch (_: RuntimeException) {
-        false
+    private fun MediaController.toCandidate(): MediaSessionPolicy.SessionCandidate {
+        val meta = try { metadata } catch (_: RuntimeException) { null }
+        val state = try { playbackState } catch (_: RuntimeException) { null }
+        val attrs = try { playbackInfo?.audioAttributes } catch (_: RuntimeException) { null }
+
+        val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+        val artist = meta?.readArtist().orEmpty()
+        return MediaSessionPolicy.SessionCandidate(
+            packageName = packageName.orEmpty(),
+            title = title,
+            artist = artist,
+            playbackState = state?.state ?: PlaybackState.STATE_NONE,
+            contentType = attrs?.contentType ?: AudioAttributes.CONTENT_TYPE_UNKNOWN,
+            usage = attrs?.usage ?: AudioAttributes.USAGE_MEDIA,
+        )
     }
+
+    private fun MediaMetadata.readArtist(): String =
+        getString(MediaMetadata.METADATA_KEY_ARTIST)
+            ?.takeIf { it.isNotBlank() }
+            ?: getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
 
     private fun MediaController.toTrackInfo(): TrackInfo? {
         val metadata = try { metadata } catch (_: RuntimeException) { return null } ?: return null
         val state = try { playbackState } catch (_: RuntimeException) { null }
 
         val title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
-        val artist = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST)
-            ?.takeIf { it.isNotBlank() }
-            ?: metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
+        val artist = metadata.readArtist()
         val album = metadata.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty()
         val duration = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION)
 
-        if (title.isBlank()) return null
+        if (title.isBlank() || artist.isBlank()) return null
 
         val isPlaying = state?.state == PlaybackState.STATE_PLAYING
         val speed = state?.playbackSpeed ?: 1f
         val now = SystemClock.elapsedRealtime()
-        val trackKey = "$packageName|${artist.trim()}|${title.trim()}"
+        val pkg = packageName.orEmpty()
+        val trackKey = "$pkg|${artist.trim()}|${title.trim()}"
+        val reportedAt = MediaSessionPolicy.resolveSampleTime(
+            reportedAt = state?.lastPositionUpdateTime ?: 0L,
+            nowElapsed = now,
+        )
         val anchor = anchorTracker.anchorFor(
             trackKey = trackKey,
             reported = (state?.position ?: 0L).coerceAtLeast(0),
-            reportedAt = state?.lastPositionUpdateTime?.takeIf { it > 0 } ?: now,
+            reportedAt = reportedAt,
             isPlaying = isPlaying,
             speed = speed,
             nowElapsed = now,
         )
 
         return TrackInfo(
-            packageName = packageName,
+            packageName = pkg,
             title = title.trim(),
             artist = artist.trim(),
             album = album.trim(),

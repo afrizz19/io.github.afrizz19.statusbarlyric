@@ -201,7 +201,10 @@ object LyricController {
         // extrapolates its own position, which is what actually drives the line change.
         val track = if (now - lastPollMs >= POLL_MS) {
             lastPollMs = now
-            reader?.readActiveTrack().also { cachedTrack = it }
+            reader?.readActiveTrack(
+                ignoreVideoApps = style.ignoreVideoApps,
+                blockedPackagesRaw = style.blockedPackagesRaw,
+            ).also { cachedTrack = it }
         } else {
             cachedTrack
         }

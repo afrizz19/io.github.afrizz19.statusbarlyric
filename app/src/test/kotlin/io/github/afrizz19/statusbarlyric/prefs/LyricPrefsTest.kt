@@ -14,6 +14,8 @@ class LyricPrefsTest {
         assertEquals(62, style.maxWidthPercent)
         assertFalse(style.marquee)
         assertFalse(style.hideOnLockScreen)
+        assertTrue(style.ignoreVideoApps)
+        assertEquals("", style.blockedPackagesRaw)
         assertEquals(LyricPrefs.DEF_MAX_WIDTH_PERCENT, style.maxWidthPercent)
     }
 
@@ -34,12 +36,14 @@ class LyricPrefsTest {
     }
 
     @Test
-    fun `save and read round-trip maxWidthPercent, marquee, and hideOnLockScreen`() {
+    fun `save and read round-trip maxWidthPercent, marquee, hideOnLockScreen, and media filters`() {
         val prefs = InMemorySharedPreferences()
         val custom = LyricPrefs.Style.DEFAULT.copy(
             maxWidthPercent = 34,
             marquee = true,
             hideOnLockScreen = true,
+            ignoreVideoApps = false,
+            blockedPackagesRaw = "com.example.video, org.example.radio",
         )
         LyricPrefs.save(prefs, custom)
 
@@ -47,6 +51,17 @@ class LyricPrefsTest {
         assertEquals(34, loaded.maxWidthPercent)
         assertTrue(loaded.marquee)
         assertTrue(loaded.hideOnLockScreen)
+        assertFalse(loaded.ignoreVideoApps)
+        assertEquals("com.example.video, org.example.radio", loaded.blockedPackagesRaw)
+    }
+
+    @Test
+    fun `parsePackageList normalizes case and splits commas, semicolons, and whitespace`() {
+        assertEquals(emptySet<String>(), LyricPrefs.parsePackageList("  , ; \n "))
+        assertEquals(
+            setOf("com.example.one", "org.example.two", "net.example.three"),
+            LyricPrefs.parsePackageList(" Com.Example.One, ;org.example.two\nnet.example.three "),
+        )
     }
 
     @Test

@@ -5,13 +5,6 @@
          holds INTERNET and MEDIA_CONTENT_CONTROL. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Needed to enumerate/query the target music apps on Android 11+. -->
-    <queries>
-        <package android:name="com.spotify.music" />
-        <package android:name="com.google.android.apps.youtube.music" />
-        <package android:name="app.revanced.android.apps.youtube.music" />
-    </queries>
-
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -26,7 +19,7 @@
             android:value="true" />
         <meta-data
             android:name="xposeddescription"
-            android:value="Shows synced &amp; word-by-word karaoke lyrics in the status bar from Spotify and YouTube Music via lrcmux. Scope: System UI." />
+            android:value="Shows synced &amp; word-by-word karaoke lyrics in the status bar from active music players via lrcmux. Scope: System UI." />
         <!-- 93 = minimum for modern LSPosed. -->
         <meta-data
             android:name="xposedminversion"
