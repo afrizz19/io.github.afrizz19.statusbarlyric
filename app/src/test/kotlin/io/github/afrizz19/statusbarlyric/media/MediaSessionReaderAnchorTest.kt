@@ -68,4 +68,26 @@ class MediaSessionReaderAnchorTest {
         assertEquals(25_000L, seeked.positionMs)
         assertEquals(15_000L, seeked.sampledAt)
     }
+
+    @Test
+    fun `resets anchor when switching between different player packages playing same song`() {
+        val tracker = MediaSessionReader.PositionAnchorTracker()
+        tracker.anchorFor(
+            trackKey = "com.spotify.music|Artist|Song",
+            reported = 80_000L,
+            reportedAt = 100_000L,
+            isPlaying = true,
+            nowElapsed = 100_000L,
+        )
+
+        val switched = tracker.anchorFor(
+            trackKey = "com.maxmpz.audioplayer|Artist|Song",
+            reported = 0L,
+            reportedAt = 105_000L,
+            isPlaying = true,
+            nowElapsed = 105_000L,
+        )
+        assertEquals(0L, switched.positionMs)
+        assertEquals(105_000L, switched.sampledAt)
+    }
 }

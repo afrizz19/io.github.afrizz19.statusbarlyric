@@ -52,6 +52,12 @@ object LyricPrefs {
     /** Hide lyrics and keep the clock visible while the lock screen is showing. */
     const val KEY_HIDE_ON_LOCK_SCREEN = "hide_on_lock_screen"
 
+    /** Skip common video players and web browsers so videos do not look up lyrics. */
+    const val KEY_IGNORE_VIDEO_APPS = "ignore_video_apps"
+
+    /** Comma- or whitespace-separated package names excluded from lyrics lookup. */
+    const val KEY_BLOCKED_PACKAGES = "blocked_packages"
+
     /** Sentinel: use whatever colour the status bar clock currently has. */
     const val FOLLOW_CLOCK = 0
 
@@ -73,6 +79,7 @@ object LyricPrefs {
     const val DEF_SYNC_OFFSET = 0
     const val DEF_WORD_DIM_ALPHA = 0.45f
     const val DEF_MAX_WIDTH_PERCENT = 62
+    const val DEF_IGNORE_VIDEO_APPS = true
 
     /** Range offered by the offset slider, in ms. */
     const val SYNC_OFFSET_MIN = -1500
@@ -154,6 +161,8 @@ object LyricPrefs {
         val maxWidthPercent: Int = DEF_MAX_WIDTH_PERCENT,
         val marquee: Boolean = false,
         val hideOnLockScreen: Boolean = false,
+        val ignoreVideoApps: Boolean = DEF_IGNORE_VIDEO_APPS,
+        val blockedPackagesRaw: String = "",
     ) {
         companion object {
             val DEFAULT = Style(
@@ -174,6 +183,8 @@ object LyricPrefs {
                 maxWidthPercent = DEF_MAX_WIDTH_PERCENT,
                 marquee = false,
                 hideOnLockScreen = false,
+                ignoreVideoApps = DEF_IGNORE_VIDEO_APPS,
+                blockedPackagesRaw = "",
             )
         }
     }
@@ -215,6 +226,8 @@ object LyricPrefs {
         ),
         marquee = prefs.getBoolean(KEY_MARQUEE, false),
         hideOnLockScreen = prefs.getBoolean(KEY_HIDE_ON_LOCK_SCREEN, false),
+        ignoreVideoApps = prefs.getBoolean(KEY_IGNORE_VIDEO_APPS, DEF_IGNORE_VIDEO_APPS),
+        blockedPackagesRaw = prefs.getString(KEY_BLOCKED_PACKAGES, "").orEmpty(),
     )
 
     fun save(prefs: SharedPreferences, style: Style) {
@@ -236,7 +249,18 @@ object LyricPrefs {
             putInt(KEY_MAX_WIDTH_PERCENT, clampMaxWidthPercent(style.maxWidthPercent))
             putBoolean(KEY_MARQUEE, style.marquee)
             putBoolean(KEY_HIDE_ON_LOCK_SCREEN, style.hideOnLockScreen)
+            putBoolean(KEY_IGNORE_VIDEO_APPS, style.ignoreVideoApps)
+            putString(KEY_BLOCKED_PACKAGES, style.blockedPackagesRaw)
         }
+    }
+
+    fun parsePackageList(raw: String): Set<String> {
+        if (raw.isBlank()) return emptySet()
+        return raw.split(',', ';', ' ', '\n', '\r', '\t')
+            .asSequence()
+            .map { it.trim().lowercase(Locale.ROOT) }
+            .filter { it.isNotEmpty() }
+            .toSet()
     }
 
     /** Parses `#RGB`, `#RRGGBB` or `#AARRGGBB`; null if it isn't a colour. */
