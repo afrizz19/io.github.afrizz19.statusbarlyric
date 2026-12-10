@@ -150,5 +150,82 @@ internal object MediaSessionPolicy {
         return stateTier + contentTier
     }
 
+    /**
+     * Cleans UI subtitle metadata that InnerTube / Media3 players (such as Metrolist) embed in
+     * `METADATA_KEY_ARTIST`, e.g. `"Song • The Rare Occasions • 2:55"` -> `"The Rare Occasions"`,
+     * and strips YouTube `" - Topic"` channel suffixes.
+     */
+    fun normalizeArtist(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+
+        val segments = if (trimmed.contains('•') || trimmed.contains('·')) {
+            trimmed.split('•', '·')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+        } else {
+            listOf(trimmed)
+        }
+
+        if (segments.size == 1) {
+            val single = stripTopicSuffix(segments[0])
+            return if (isNonArtistSegment(single, hasOtherSegments = false)) "" else single
+        }
+
+        val cleaned = segments.filterNot { isNonArtistSegment(it, hasOtherSegments = true) }
+        if (cleaned.isEmpty()) return ""
+
+        val afterLeadingType = if (
+            cleaned.size > 1 &&
+            cleaned.first().lowercase(Locale.ROOT) in MEDIA_TYPE_PREFIXES
+        ) {
+            cleaned.drop(1)
+        } else {
+            cleaned
+        }
+
+        val artist = stripTopicSuffix(afterLeadingType.firstOrNull().orEmpty())
+        return artist.ifEmpty { stripTopicSuffix(trimmed) }
+    }
+
+    /** Drops subtitle strings that mirror `artist` or carry bullet timestamps from `album`. */
+    fun normalizeAlbum(rawAlbum: String, rawArtist: String): String {
+        val trimmed = rawAlbum.trim()
+        if (trimmed.isEmpty()) return ""
+        if (trimmed == rawArtist.trim()) return ""
+        if (trimmed.contains('•') || trimmed.contains('·')) {
+            val parts = trimmed.split('•', '·').map { it.trim() }.filter { it.isNotEmpty() }
+            if (parts.any { isNonArtistSegment(it, hasOtherSegments = true) || it.lowercase(Locale.ROOT) in MEDIA_TYPE_PREFIXES }) {
+                return ""
+            }
+        }
+        return trimmed
+    }
+
+    private fun stripTopicSuffix(value: String): String =
+        value.replace(TOPIC_SUFFIX_REGEX, "").trim()
+
+    private fun isNonArtistSegment(segment: String, hasOtherSegments: Boolean): Boolean {
+        if (DURATION_REGEX.matches(segment)) return true
+        if (VIEW_COUNT_REGEX.matches(segment)) return true
+        if (hasOtherSegments && YEAR_REGEX.matches(segment)) return true
+        return false
+    }
+
+    private val DURATION_REGEX = Regex("""^\d{1,2}(:\d{2}){1,2}$""")
+    private val YEAR_REGEX = Regex("""^(19|20)\d{2}$""")
+    private val VIEW_COUNT_REGEX = Regex(
+        """^[\d.,]+\s*(?:[KMBkmb]|rb|jt|тыс\.?|млн)?\s*(?:views?|plays?|streams?|listeners?|ditonton|diputar|x\s+ditonton|x\s+diputar|reproducciones|vues|aufrufe|회|回).*$""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val TOPIC_SUFFIX_REGEX = Regex("""\s+-\s+topic$""", RegexOption.IGNORE_CASE)
+    private val MEDIA_TYPE_PREFIXES = setOf(
+        "song", "video", "music", "audio", "track", "single", "ep", "album", "podcast", "episode", "live",
+        "lagu", "musik", "titel", "canción", "cancion", "música", "musica", "chanson", "titre", "musique",
+        "brano", "canzone", "песня", "видео", "аудио", "трек", "музыка", "曲", "楽曲", "音楽", "動画",
+        "歌曲", "音乐", "视频", "노래", "음악", "동영상", "bài hát", "เพลง", "şarkı", "utwór",
+        "skladba", "píseň", "kappale", "låt", "sang", "nummer", "dal", "cântec", "пісня",
+    )
+
     private const val MAX_CLOCK_SKEW_MS = 1_000L
 }

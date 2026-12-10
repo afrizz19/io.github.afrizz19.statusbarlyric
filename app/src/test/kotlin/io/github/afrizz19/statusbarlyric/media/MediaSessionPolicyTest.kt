@@ -149,4 +149,56 @@ class MediaSessionPolicyTest {
         assertEquals(now, MediaSessionPolicy.resolveSampleTime(0L, now))
         assertEquals(now, MediaSessionPolicy.resolveSampleTime(1_765_000_000_000L, now))
     }
+
+    @Test
+    fun `normalizeArtist strips YouTube and Metrolist bullet metadata and Topic suffix`() {
+        assertEquals(
+            "The Rare Occasions",
+            MediaSessionPolicy.normalizeArtist("Song • The Rare Occasions • 2:55"),
+        )
+        assertEquals(
+            "Ricky Montgomery",
+            MediaSessionPolicy.normalizeArtist("Ricky Montgomery • 4:10"),
+        )
+        assertEquals(
+            "Ricky Montgomery",
+            MediaSessionPolicy.normalizeArtist("Lagu • Ricky Montgomery • 3:02"),
+        )
+        assertEquals(
+            "Artist Name",
+            MediaSessionPolicy.normalizeArtist("Video • Artist Name • 1.2M views • 1:02:30"),
+        )
+        assertEquals(
+            "The Rare Occasions",
+            MediaSessionPolicy.normalizeArtist("The Rare Occasions - Topic"),
+        )
+        assertEquals("Jean-Michel Jarre", MediaSessionPolicy.normalizeArtist("Jean-Michel Jarre"))
+        assertEquals("1975", MediaSessionPolicy.normalizeArtist("1975"))
+        assertEquals("", MediaSessionPolicy.normalizeArtist("2:55"))
+    }
+
+    @Test
+    fun `normalizeAlbum drops duplicated bullet metadata while keeping real album titles`() {
+        assertEquals(
+            "",
+            MediaSessionPolicy.normalizeAlbum(
+                rawAlbum = "Song • The Rare Occasions • 2:55",
+                rawArtist = "Song • The Rare Occasions • 2:55",
+            ),
+        )
+        assertEquals(
+            "",
+            MediaSessionPolicy.normalizeAlbum(
+                rawAlbum = "Song • Big Whoop • 2:55",
+                rawArtist = "The Rare Occasions",
+            ),
+        )
+        assertEquals(
+            "Big Whoop",
+            MediaSessionPolicy.normalizeAlbum(
+                rawAlbum = "Big Whoop",
+                rawArtist = "The Rare Occasions",
+            ),
+        )
+    }
 }

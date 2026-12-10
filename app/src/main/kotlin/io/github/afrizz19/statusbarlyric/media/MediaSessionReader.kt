@@ -82,18 +82,25 @@ class MediaSessionReader(
         )
     }
 
-    private fun MediaMetadata.readArtist(): String =
+    private fun MediaMetadata.readRawArtist(): String =
         getString(MediaMetadata.METADATA_KEY_ARTIST)
             ?.takeIf { it.isNotBlank() }
             ?: getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
+
+    private fun MediaMetadata.readArtist(): String =
+        MediaSessionPolicy.normalizeArtist(readRawArtist())
 
     private fun MediaController.toTrackInfo(): TrackInfo? {
         val metadata = try { metadata } catch (_: RuntimeException) { return null } ?: return null
         val state = try { playbackState } catch (_: RuntimeException) { null }
 
         val title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
-        val artist = metadata.readArtist()
-        val album = metadata.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty()
+        val rawArtist = metadata.readRawArtist()
+        val artist = MediaSessionPolicy.normalizeArtist(rawArtist)
+        val album = MediaSessionPolicy.normalizeAlbum(
+            rawAlbum = metadata.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty(),
+            rawArtist = rawArtist,
+        )
         val duration = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION)
 
         if (title.isBlank() || artist.isBlank()) return null
