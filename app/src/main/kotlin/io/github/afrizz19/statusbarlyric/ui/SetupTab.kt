@@ -1,5 +1,8 @@
 package io.github.afrizz19.statusbarlyric.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -11,12 +14,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,11 +35,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.afrizz19.statusbarlyric.BuildConfig
+import io.github.afrizz19.statusbarlyric.R
 import io.github.afrizz19.statusbarlyric.prefs.LyricPrefs
 import io.github.afrizz19.statusbarlyric.update.AppUpdateChecker
 import io.github.afrizz19.statusbarlyric.update.UpdateOutcome
@@ -52,7 +62,7 @@ fun SetupTab(active: Boolean = LyricPrefs.sharedWithHook) {
     var showGuide by rememberSaveable { mutableStateOf(!active) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        GroupHeading("Module status")
+        GroupHeading(stringResource(R.string.section_module_status))
         ModuleStatusCard(active = active)
 
         SettingsGroup {
@@ -62,12 +72,14 @@ fun SetupTab(active: Boolean = LyricPrefs.sharedWithHook) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Setup instructions",
+                    text = stringResource(R.string.setup_instructions_title),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 TextButton(onClick = { showGuide = !showGuide }) {
-                    Text(if (showGuide) "Hide" else "Show")
+                    Text(
+                        stringResource(if (showGuide) R.string.action_hide else R.string.action_show),
+                    )
                 }
             }
 
@@ -75,32 +87,83 @@ fun SetupTab(active: Boolean = LyricPrefs.sharedWithHook) {
                 SettingsDivider()
                 GuideItem(
                     index = "1.",
-                    title = "Enable in LSPosed",
-                    body = "Open LSPosed, go to Modules, enable Status Bar Lyric, and tick System UI in its scope.",
+                    title = stringResource(R.string.guide1_title),
+                    body = stringResource(R.string.guide1_body),
                 )
                 GuideItem(
                     index = "2.",
-                    title = "Restart SystemUI or reboot",
-                    body = "The hook loads when SystemUI starts.",
+                    title = stringResource(R.string.guide2_title),
+                    body = stringResource(R.string.guide2_body),
                 )
                 GuideItem(
                     index = "3.",
-                    title = "Play a track",
-                    body = "Play music in any player (Spotify, YouTube Music, Apple Music, Poweramp, Musicolet, Metrolist, and others). Lyrics replace the clock while playing, and the clock returns when playback pauses or stops.",
+                    title = stringResource(R.string.guide3_title),
+                    body = stringResource(R.string.guide3_body),
                 )
                 Text(
-                    text = "No notification access or companion service is needed. SystemUI reads media sessions directly.",
+                    text = stringResource(R.string.guide_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
 
-        GroupHeading("Updates")
+        LanguageSection()
+
+        GroupHeading(stringResource(R.string.section_updates))
         UpdatesSection()
 
         AppFooter()
     }
+}
+
+@Composable
+private fun LanguageSection() {
+    val context = LocalContext.current
+    var current by remember { mutableStateOf(AppLocale.currentTag(context)) }
+
+    GroupHeading(stringResource(R.string.section_language))
+    SettingsGroup {
+        Text(
+            text = stringResource(R.string.language_label),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        AppLocale.options.forEach { (tag, labelRes) ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .selectable(
+                        selected = current == tag,
+                        role = Role.RadioButton,
+                        onClick = {
+                            if (current != tag) {
+                                AppLocale.setLanguage(context, tag)
+                                current = tag
+                                context.findActivity()?.recreate()
+                            }
+                        },
+                    )
+                    .padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = current == tag, onClick = null)
+                Text(
+                    text = stringResource(labelRes),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable
@@ -127,16 +190,16 @@ private fun ModuleStatusCard(active: Boolean) {
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                text = if (active) "LSPosed hook active" else "Module not active",
+                text = stringResource(
+                    if (active) R.string.status_active_title else R.string.status_inactive_title,
+                ),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = if (active) {
-                    "Settings are shared with System UI and apply within a second without restarting."
-                } else {
-                    "LSPosed is not sharing this app's settings with System UI, so changes here will not affect the status bar. Enable this module in LSPosed (scope: System UI), reboot, then reopen the app. If an older copy is installed, disable and uninstall it."
-                },
+                text = stringResource(
+                    if (active) R.string.status_active_body else R.string.status_inactive_body,
+                ),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -192,7 +255,11 @@ private fun UpdatesSection() {
 
     SettingsGroup {
         Text(
-            text = "Installed: v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
+            text = stringResource(
+                R.string.updates_installed,
+                BuildConfig.VERSION_NAME,
+                BuildConfig.VERSION_CODE,
+            ),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -207,7 +274,7 @@ private fun UpdatesSection() {
                     strokeWidth = 2.dp,
                 )
                 Text(
-                    text = "Checking GitHub Releases...",
+                    text = stringResource(R.string.updates_checking),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -215,28 +282,27 @@ private fun UpdatesSection() {
         } else {
             when (val current = outcome) {
                 null -> Text(
-                    text = "Check GitHub Releases to see if a newer APK is published.",
+                    text = stringResource(R.string.updates_idle_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 is UpdateOutcome.UpdateAvailable -> Text(
-                    text = "Update available: v${current.release.version}. Open the download link " +
-                        "in your browser to install the signed release APK.",
+                    text = stringResource(R.string.updates_available, current.release.version),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 is UpdateOutcome.UpToDate -> Text(
-                    text = "Up to date. Latest published release is v${current.latestVersion}.",
+                    text = stringResource(R.string.updates_uptodate, current.latestVersion),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 UpdateOutcome.NoReleases -> Text(
-                    text = "No published releases found on GitHub yet.",
+                    text = stringResource(R.string.updates_no_releases),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 is UpdateOutcome.Failed -> Text(
-                    text = "Could not check updates: ${current.reason}. Check your internet connection and try again.",
+                    text = stringResource(R.string.updates_failed, current.reason),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -252,15 +318,15 @@ private fun UpdatesSection() {
                 Button(
                     onClick = { runCatching { uriHandler.openUri(available.downloadUrl) } },
                 ) {
-                    Text("Download v${available.version}")
+                    Text(stringResource(R.string.action_download_version, available.version))
                 }
                 OutlinedButton(
                     onClick = { runCatching { uriHandler.openUri(available.releasePageUrl) } },
                 ) {
-                    Text("Release notes")
+                    Text(stringResource(R.string.action_release_notes))
                 }
                 TextButton(onClick = { runCheck() }) {
-                    Text("Check again")
+                    Text(stringResource(R.string.action_check_again))
                 }
             } else {
                 OutlinedButton(
@@ -268,11 +334,13 @@ private fun UpdatesSection() {
                     enabled = !checking,
                 ) {
                     Text(
-                        when {
-                            checking -> "Checking..."
-                            outcome is UpdateOutcome.Failed -> "Retry check"
-                            else -> "Check for updates"
-                        },
+                        stringResource(
+                            when {
+                                checking -> R.string.action_checking
+                                outcome is UpdateOutcome.Failed -> R.string.action_retry_check
+                                else -> R.string.action_check_updates
+                            },
+                        ),
                     )
                 }
                 TextButton(
@@ -280,7 +348,7 @@ private fun UpdatesSection() {
                         runCatching { uriHandler.openUri(AppUpdateChecker.RELEASES_PAGE_URL) }
                     },
                 ) {
-                    Text("GitHub Releases")
+                    Text(stringResource(R.string.action_github_releases))
                 }
             }
         }
@@ -297,31 +365,31 @@ private fun AppFooter() {
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
-            text = "Made by $AUTHOR_NAME",
+            text = stringResource(R.string.footer_made_by, AUTHOR_NAME),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { runCatching { uriHandler.openUri(AUTHOR_URL) } }) {
-                Text("GitHub profile")
+                Text(stringResource(R.string.footer_github_profile))
             }
             Spacer(Modifier.width(4.dp))
             TextButton(onClick = { runCatching { uriHandler.openUri(REPO_URL) } }) {
-                Text("Source code")
+                Text(stringResource(R.string.footer_source))
             }
         }
         FilledTonalButton(onClick = { runCatching { uriHandler.openUri(KOFI_URL) } }) {
-            Text("Support on Ko-fi")
+            Text(stringResource(R.string.footer_kofi))
         }
         Text(
-            text = "Free and open source. Tips help keep it maintained.",
+            text = stringResource(R.string.footer_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
         Text(
-            text = "v${BuildConfig.VERSION_NAME} (GPL-3.0)",
+            text = stringResource(R.string.footer_version, BuildConfig.VERSION_NAME),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

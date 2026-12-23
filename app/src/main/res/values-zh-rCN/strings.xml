@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">状态栏歌词</string>
+
+    <!-- 顶栏与页签 -->
+    <string name="tab_appearance">外观</string>
+    <string name="tab_playback">播放</string>
+    <string name="tab_setup">设置</string>
+    <string name="status_active">已生效</string>
+    <string name="status_inactive">未生效</string>
+    <string name="banner_inactive_title">模块在 LSPosed 中未激活</string>
+    <string name="banner_inactive_body">这里的改动暂时不会传到系统界面。点此前往「设置」页。</string>
+
+    <!-- 通用设置组件 -->
+    <string name="action_reset">重置</string>
+    <string name="colour_custom_label">自定义颜色</string>
+    <string name="colour_invalid_hex">请输入有效的十六进制色值，例如 %1$s。</string>
+    <string name="swatch_colour_desc">"颜色：%1$s"</string>
+    <string name="color_white">白色</string>
+    <string name="color_black">黑色</string>
+    <string name="color_red">红色</string>
+    <string name="color_orange">橙色</string>
+    <string name="color_yellow">黄色</string>
+    <string name="color_green">绿色</string>
+    <string name="color_cyan">青色</string>
+    <string name="color_blue">蓝色</string>
+    <string name="color_purple">紫色</string>
+    <string name="color_pink">粉色</string>
+
+    <!-- 外观页 -->
+    <string name="section_colour_karaoke">颜色与卡拉 OK</string>
+    <string name="lyric_colour">歌词颜色</string>
+    <string name="colour_following_clock">正在跟随状态栏时钟颜色</string>
+    <string name="colour_follow_clock">跟随状态栏时钟颜色</string>
+    <string name="colour_applies_hint">一秒内生效，无需重启。</string>
+    <string name="word_mode_title">逐字（卡拉 OK）</string>
+    <string name="word_mode_summary">有逐字时间轴时，每个字会在唱到时点亮；只有逐行时间轴的歌曲会按整行显示。</string>
+    <string name="word_dim_title">未唱到的颜色</string>
+    <string name="word_dim_following">正在淡化歌词颜色</string>
+    <string name="word_dim_follow">改为淡化歌词颜色</string>
+    <string name="word_dim_amount">淡化程度</string>
+    <string name="word_smooth_title">平滑扫词</string>
+    <string name="word_smooth_summary">在两次更新之间做插值，而不是每秒跳变 10 次。更顺滑，但唱词时状态栏每帧都会重绘。</string>
+    <string name="section_layout">布局</string>
+    <string name="max_width_title">最大宽度</string>
+    <string name="max_width_value">"屏幕宽度的 %1$d%%"</string>
+    <string name="max_width_hint">如果灵动岛或挖孔摄像头遮住了歌词，把这个值调小。</string>
+    <string name="marquee_title">长句跑马灯</string>
+    <string name="marquee_summary">超长歌词横向滚动，而不是折成两行。</string>
+    <string name="section_text_effects">文字效果</string>
+    <string name="shadow_title">阴影</string>
+    <string name="shadow_summary">在歌词文字后加一层投影，适合花哨的壁纸。</string>
+    <string name="shadow_blur">模糊</string>
+    <string name="shadow_offset_x">水平偏移</string>
+    <string name="shadow_offset_y">垂直偏移</string>
+    <string name="outline_title">描边</string>
+    <string name="outline_summary">在每个字外面描一圈边。</string>
+    <string name="outline_thickness">粗细</string>
+    <string name="outline_hint">小字号下描边过粗会让字糊在一起。</string>
+
+    <!-- 播放页 -->
+    <string name="section_timing">时间同步</string>
+    <string name="sync_offset_title">同步偏移</string>
+    <string name="sync_offset_earlier">"（歌词提前显示）"</string>
+    <string name="sync_offset_later">"（歌词延后显示）"</string>
+    <string name="sync_offset_hint">歌词来得晚就往右拖。蓝牙耳机通常需要 +150 到 +300 毫秒。</string>
+    <string name="section_media_lock">媒体与锁屏</string>
+    <string name="ignore_video_title">忽略浏览器和视频应用</string>
+    <string name="ignore_video_summary">跳过浏览器、短视频应用和视频播放，只有音乐播放器才触发歌词。关闭后网页播放器也会显示歌词。</string>
+    <string name="blocked_packages_label">屏蔽的包名（可选）</string>
+    <string name="blocked_packages_hint">用英文逗号分隔的 Android 包名，即使正在播放声音也跳过。</string>
+    <string name="hide_lockscreen_title">锁屏时停用</string>
+    <string name="hide_lockscreen_summary">锁屏时保持显示普通状态栏时钟。</string>
+    <string name="section_experimental">实验功能</string>
+    <string name="aod_title">在息屏显示（AOD）上显示歌词</string>
+    <string name="aod_summary">播放音乐时在 AOD 上显示当前歌词。需要系统设置里开启息屏显示，且系统界面自己绘制 AOD（AOSP、Pixel 和大多数类原生 ROM）。三星、MIUI/澎湃 OS 和 ColorOS 由自家应用绘制 AOD，不支持。仅支持逐行显示，可能会多耗一点电。</string>
+    <string name="aod_position_title">AOD 歌词位置</string>
+    <string name="aod_position_value">"距屏幕顶部 %1$d%%"</string>
+    <string name="aod_hint">播放音乐时熄屏即可查看。如果没有显示，通常是你的 ROM 在系统界面之外绘制 AOD，LSPosed 日志里会写明。</string>
+    <string name="landscape_title">横屏全屏时显示歌词</string>
+    <string name="landscape_summary">游戏等全屏应用在横屏隐藏状态栏时，在左上角用深色框显示当前歌词。点击会穿透到应用。截屏和录屏里可能也会出现歌词。</string>
+    <string name="landscape_word_title">横屏时逐字显示</string>
+    <string name="landscape_word_summary">每个字在唱到时才出现。仅对支持逐字歌词的歌曲有效，其他歌曲显示整行。与状态栏的歌词模式互不影响。</string>
+
+    <!-- 设置页 -->
+    <string name="section_module_status">模块状态</string>
+    <string name="setup_instructions_title">安装说明</string>
+    <string name="action_hide">收起</string>
+    <string name="action_show">展开</string>
+    <string name="guide1_title">在 LSPosed 中启用</string>
+    <string name="guide1_body">打开 LSPosed，进入「模块」，启用 Status Bar Lyric，并在作用范围里勾选「系统界面」。</string>
+    <string name="guide2_title">重启系统界面或重启手机</string>
+    <string name="guide2_body">钩子在系统界面启动时加载。</string>
+    <string name="guide3_title">播放歌曲</string>
+    <string name="guide3_body">用任意播放器放歌（Spotify、YouTube Music、Apple Music、Poweramp、Musicolet、Metrolist 等）。播放时歌词会替换状态栏时钟，暂停或停止后时钟自动恢复。</string>
+    <string name="guide_note">不需要通知使用权，也不需要配套服务，系统界面会直接读取媒体会话。</string>
+    <string name="section_language">语言</string>
+    <string name="language_label">界面语言</string>
+    <string name="language_system">跟随系统</string>
+    <string name="language_zh">简体中文</string>
+    <string name="language_en">English</string>
+    <string name="section_updates">更新</string>
+    <string name="status_active_title">LSPosed 钩子已生效</string>
+    <string name="status_inactive_title">模块未生效</string>
+    <string name="status_active_body">设置已与系统界面共享，改完一秒内生效，无需重启。</string>
+    <string name="status_inactive_body">LSPosed 还没有把这个 App 的设置共享给系统界面，这里的改动不会影响状态栏。请在 LSPosed 中启用本模块（作用范围：系统界面），重启后重新打开本 App。如果装过旧版本，请先停用并卸载。</string>
+    <string name="updates_installed">"已安装：v%1$s（构建 %2$d）"</string>
+    <string name="updates_checking">正在检查 GitHub Releases…</string>
+    <string name="updates_idle_hint">检查 GitHub Releases，看看有没有发布新的 APK。</string>
+    <string name="updates_available">"有新版本：v%1$s。请用浏览器打开下载链接，安装已签名的正式版 APK。"</string>
+    <string name="updates_uptodate">已是最新版本，最新发布为 v%1$s。</string>
+    <string name="updates_no_releases">GitHub 上还没有发布版本。</string>
+    <string name="updates_failed">"检查更新失败：%1$s。请检查网络连接后重试。"</string>
+    <string name="action_download_version">下载 v%1$s</string>
+    <string name="action_release_notes">更新日志</string>
+    <string name="action_check_again">再检查一次</string>
+    <string name="action_checking">检查中…</string>
+    <string name="action_retry_check">重试检查</string>
+    <string name="action_check_updates">检查更新</string>
+    <string name="action_github_releases">GitHub Releases</string>
+    <string name="footer_made_by">作者：%1$s</string>
+    <string name="footer_github_profile">GitHub 主页</string>
+    <string name="footer_source">源代码</string>
+    <string name="footer_kofi">在 Ko-fi 上支持</string>
+    <string name="footer_note">自由开源，打赏能让项目持续维护。</string>
+    <string name="footer_version">v%1$s（GPL-3.0）</string>
+
+    <!-- 状态栏预览 -->
+    <string name="preview_title">状态栏预览</string>
+    <string name="preview_replay">重播</string>
+    <string name="preview_dark_bar">深色状态栏</string>
+    <string name="preview_light_bar">浅色状态栏</string>
+    <string name="preview_sample">故事的小黄花 从出生那年就飘着</string>
+</resources>

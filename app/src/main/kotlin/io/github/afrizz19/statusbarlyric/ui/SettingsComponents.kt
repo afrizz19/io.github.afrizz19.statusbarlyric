@@ -32,26 +32,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.afrizz19.statusbarlyric.R
 import io.github.afrizz19.statusbarlyric.prefs.LyricPrefs
 import java.util.Locale
 
 private val SWATCH_NAMES = mapOf(
-    0xFFFFFFFF.toInt() to "White",
-    0xFF000000.toInt() to "Black",
-    0xFFFF5252.toInt() to "Red",
-    0xFFFF9800.toInt() to "Orange",
-    0xFFFFEB3B.toInt() to "Yellow",
-    0xFF4CAF50.toInt() to "Green",
-    0xFF00E5FF.toInt() to "Cyan",
-    0xFF448AFF.toInt() to "Blue",
-    0xFFB388FF.toInt() to "Purple",
-    0xFFFF80AB.toInt() to "Pink",
+    0xFFFFFFFF.toInt() to R.string.color_white,
+    0xFF000000.toInt() to R.string.color_black,
+    0xFFFF5252.toInt() to R.string.color_red,
+    0xFFFF9800.toInt() to R.string.color_orange,
+    0xFFFFEB3B.toInt() to R.string.color_yellow,
+    0xFF4CAF50.toInt() to R.string.color_green,
+    0xFF00E5FF.toInt() to R.string.color_cyan,
+    0xFF448AFF.toInt() to R.string.color_blue,
+    0xFFB388FF.toInt() to R.string.color_purple,
+    0xFFFF80AB.toInt() to R.string.color_pink,
 )
 
 @Composable
@@ -141,10 +143,10 @@ fun DpSliderRow(
     from: Float,
     to: Float,
     steps: Int,
+    unitless: Boolean = false,
     onChange: (Float) -> Unit,
 ) {
-    val isDim = label.startsWith("Dim")
-    val formatted = if (isDim) {
+    val formatted = if (unitless) {
         String.format(Locale.US, "%.2f", value)
     } else {
         String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.') + " dp"
@@ -201,7 +203,7 @@ fun SliderHeader(
             )
         }
         TextButton(onClick = onReset, enabled = canReset) {
-            Text("Reset")
+            Text(stringResource(R.string.action_reset))
         }
     }
 }
@@ -261,10 +263,17 @@ fun ColorPickerSection(
                     onPick(parsed)
                 }
             },
-            label = { Text("Custom colour") },
+            label = { Text(stringResource(R.string.colour_custom_label)) },
             placeholder = { Text(if (alphaAware) "#AARRGGBB" else "#RRGGBB") },
             supportingText = if (invalid) {
-                { Text("Enter a valid hex code such as ${if (alphaAware) "#CC000000" else "#448AFF"}.") }
+                {
+                    Text(
+                        stringResource(
+                            R.string.colour_invalid_hex,
+                            if (alphaAware) "#CC000000" else "#448AFF",
+                        ),
+                    )
+                }
             } else {
                 null
             },
@@ -277,7 +286,8 @@ fun ColorPickerSection(
 
 @Composable
 private fun ColorSwatch(color: Int, isSelected: Boolean, onClick: () -> Unit) {
-    val label = SWATCH_NAMES[color] ?: LyricPrefs.toHex(color)
+    val label = SWATCH_NAMES[color]?.let { stringResource(it) } ?: LyricPrefs.toHex(color)
+    val description = stringResource(R.string.swatch_colour_desc, label)
     val ringColor = if (isSelected) {
         MaterialTheme.colorScheme.primary
     } else {
@@ -290,7 +300,7 @@ private fun ColorSwatch(color: Int, isSelected: Boolean, onClick: () -> Unit) {
             .clip(CircleShape)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics {
-                contentDescription = "$label colour"
+                contentDescription = description
                 selected = isSelected
             },
         contentAlignment = Alignment.Center,

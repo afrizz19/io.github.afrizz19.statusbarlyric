@@ -9,7 +9,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.afrizz19.statusbarlyric.R
 import io.github.afrizz19.statusbarlyric.prefs.LyricPrefs
 import kotlin.math.roundToInt
 
@@ -19,10 +21,10 @@ fun AppearanceTab(
     onChange: (LyricPrefs.Style) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        GroupHeading("Colour & karaoke")
+        GroupHeading(stringResource(R.string.section_colour_karaoke))
         SettingsGroup {
             Text(
-                text = "Lyric colour",
+                text = stringResource(R.string.lyric_colour),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -31,18 +33,20 @@ fun AppearanceTab(
                 enabled = style.textColor != LyricPrefs.FOLLOW_CLOCK,
             ) {
                 Text(
-                    if (style.textColor == LyricPrefs.FOLLOW_CLOCK) {
-                        "Following the clock colour"
-                    } else {
-                        "Follow the clock colour"
-                    },
+                    stringResource(
+                        if (style.textColor == LyricPrefs.FOLLOW_CLOCK) {
+                            R.string.colour_following_clock
+                        } else {
+                            R.string.colour_follow_clock
+                        },
+                    ),
                 )
             }
             ColorPickerSection(style.textColor, sentinel = LyricPrefs.FOLLOW_CLOCK) {
                 onChange(style.copy(textColor = it))
             }
             Text(
-                text = "Applies within a second. No restart needed.",
+                text = stringResource(R.string.colour_applies_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -51,9 +55,8 @@ fun AppearanceTab(
 
             val wordMode = style.mode == LyricPrefs.MODE_WORD
             SwitchRow(
-                title = "Per-word (karaoke)",
-                subtitle = "Each word lights up as it is sung when word timings are available. " +
-                    "Tracks with line timing only show as a plain line.",
+                title = stringResource(R.string.word_mode_title),
+                subtitle = stringResource(R.string.word_mode_summary),
                 checked = wordMode,
                 onCheckedChange = {
                     onChange(style.copy(mode = if (it) LyricPrefs.MODE_WORD else LyricPrefs.MODE_LINE))
@@ -62,7 +65,7 @@ fun AppearanceTab(
 
             if (wordMode) {
                 Text(
-                    text = "Not-yet-sung colour",
+                    text = stringResource(R.string.word_dim_title),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -71,16 +74,25 @@ fun AppearanceTab(
                     enabled = style.wordDimColor != LyricPrefs.DERIVE_DIM,
                 ) {
                     Text(
-                        if (style.wordDimColor == LyricPrefs.DERIVE_DIM) {
-                            "Fading the lyric colour"
-                        } else {
-                            "Fade the lyric colour instead"
-                        },
+                        stringResource(
+                            if (style.wordDimColor == LyricPrefs.DERIVE_DIM) {
+                                R.string.word_dim_following
+                            } else {
+                                R.string.word_dim_follow
+                            },
+                        ),
                     )
                 }
 
                 if (style.wordDimColor == LyricPrefs.DERIVE_DIM) {
-                    DpSliderRow("Dim amount", style.wordDimAlpha, 0.1f, 0.9f, 15) {
+                    DpSliderRow(
+                        label = stringResource(R.string.word_dim_amount),
+                        value = style.wordDimAlpha,
+                        from = 0.1f,
+                        to = 0.9f,
+                        steps = 15,
+                        unitless = true,
+                    ) {
                         onChange(style.copy(wordDimAlpha = it))
                     }
                 } else {
@@ -92,21 +104,20 @@ fun AppearanceTab(
                 SettingsDivider()
 
                 SwitchRow(
-                    title = "Smooth sweep",
-                    subtitle = "Animates between updates instead of stepping 10x a second. " +
-                        "Smoother, but redraws the status bar every frame while a word is sung.",
+                    title = stringResource(R.string.word_smooth_title),
+                    subtitle = stringResource(R.string.word_smooth_summary),
                     checked = style.wordSmooth,
                     onCheckedChange = { onChange(style.copy(wordSmooth = it)) },
                 )
             }
         }
 
-        GroupHeading("Layout")
+        GroupHeading(stringResource(R.string.section_layout))
         SettingsGroup {
             val clampedPercent = LyricPrefs.clampMaxWidthPercent(style.maxWidthPercent)
             SliderHeader(
-                title = "Max width",
-                valueLabel = "$clampedPercent% of screen width",
+                title = stringResource(R.string.max_width_title),
+                valueLabel = stringResource(R.string.max_width_value, clampedPercent),
                 canReset = clampedPercent != LyricPrefs.DEF_MAX_WIDTH_PERCENT,
                 onReset = { onChange(style.copy(maxWidthPercent = LyricPrefs.DEF_MAX_WIDTH_PERCENT)) },
             )
@@ -122,7 +133,7 @@ fun AppearanceTab(
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                text = "Lower this if a Dynamic Island or punch-hole camera covers the lyrics.",
+                text = stringResource(R.string.max_width_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -130,18 +141,18 @@ fun AppearanceTab(
             SettingsDivider()
 
             SwitchRow(
-                title = "Marquee long lines",
-                subtitle = "Scroll overflowing lines horizontally instead of wrapping onto two rows.",
+                title = stringResource(R.string.marquee_title),
+                subtitle = stringResource(R.string.marquee_summary),
                 checked = style.marquee,
                 onCheckedChange = { onChange(style.copy(marquee = it)) },
             )
         }
 
-        GroupHeading("Text effects")
+        GroupHeading(stringResource(R.string.section_text_effects))
         SettingsGroup {
             SwitchRow(
-                title = "Shadow",
-                subtitle = "Adds a drop shadow behind the lyric text for busy wallpapers.",
+                title = stringResource(R.string.shadow_title),
+                subtitle = stringResource(R.string.shadow_summary),
                 checked = style.shadowOn,
                 onCheckedChange = { onChange(style.copy(shadowOn = it)) },
             )
@@ -149,13 +160,13 @@ fun AppearanceTab(
                 ColorPickerSection(style.shadowColor, alphaAware = true) {
                     onChange(style.copy(shadowColor = it))
                 }
-                DpSliderRow("Blur", style.shadowRadiusDp, 0f, 8f, 15) {
+                DpSliderRow(stringResource(R.string.shadow_blur), style.shadowRadiusDp, 0f, 8f, 15) {
                     onChange(style.copy(shadowRadiusDp = it))
                 }
-                DpSliderRow("Offset X", style.shadowDxDp, -4f, 4f, 15) {
+                DpSliderRow(stringResource(R.string.shadow_offset_x), style.shadowDxDp, -4f, 4f, 15) {
                     onChange(style.copy(shadowDxDp = it))
                 }
-                DpSliderRow("Offset Y", style.shadowDyDp, -4f, 4f, 15) {
+                DpSliderRow(stringResource(R.string.shadow_offset_y), style.shadowDyDp, -4f, 4f, 15) {
                     onChange(style.copy(shadowDyDp = it))
                 }
             }
@@ -163,8 +174,8 @@ fun AppearanceTab(
             SettingsDivider()
 
             SwitchRow(
-                title = "Outline",
-                subtitle = "Draws a stroke around each glyph.",
+                title = stringResource(R.string.outline_title),
+                subtitle = stringResource(R.string.outline_summary),
                 checked = style.outlineOn,
                 onCheckedChange = { onChange(style.copy(outlineOn = it)) },
             )
@@ -172,11 +183,11 @@ fun AppearanceTab(
                 ColorPickerSection(style.outlineColor) {
                     onChange(style.copy(outlineColor = it))
                 }
-                DpSliderRow("Thickness", style.outlineWidthDp, 0.25f, 3f, 10) {
+                DpSliderRow(stringResource(R.string.outline_thickness), style.outlineWidthDp, 0.25f, 3f, 10) {
                     onChange(style.copy(outlineWidthDp = it))
                 }
                 Text(
-                    text = "A thick outline on small text can close up the letters.",
+                    text = stringResource(R.string.outline_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
