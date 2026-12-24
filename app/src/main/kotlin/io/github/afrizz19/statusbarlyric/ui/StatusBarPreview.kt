@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -40,10 +41,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.afrizz19.statusbarlyric.R
 import io.github.afrizz19.statusbarlyric.prefs.LyricPrefs
 import kotlin.math.roundToInt
 
-private const val PREVIEW_TEXT = "It's a cruel summer, killing me slow"
 private const val PREVIEW_SUNG_FRACTION = 0.55f
 
 // Simulated status-bar chrome colours used only inside the live preview strip.
@@ -66,6 +67,7 @@ fun StatusBarPreview(
 ) {
     var darkBackdrop by remember { mutableStateOf(true) }
     var marqueeReplayKey by remember { mutableIntStateOf(0) }
+    val previewText = stringResource(R.string.preview_sample)
 
     val barBg = if (darkBackdrop) DarkBarBg else LightBarBg
     val clockFg = if (darkBackdrop) DarkBarFg else LightBarFg
@@ -107,7 +109,7 @@ fun StatusBarPreview(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Status bar preview",
+                    text = stringResource(R.string.preview_title),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -119,13 +121,19 @@ fun StatusBarPreview(
                         FilterChip(
                             selected = false,
                             onClick = { marqueeReplayKey++ },
-                            label = { Text("Replay") },
+                            label = { Text(stringResource(R.string.preview_replay)) },
                         )
                     }
                     FilterChip(
                         selected = darkBackdrop,
                         onClick = { darkBackdrop = !darkBackdrop },
-                        label = { Text(if (darkBackdrop) "Dark bar" else "Light bar") },
+                        label = {
+                            Text(
+                                stringResource(
+                                    if (darkBackdrop) R.string.preview_dark_bar else R.string.preview_light_bar,
+                                ),
+                            )
+                        },
                     )
                 }
             }
@@ -154,7 +162,7 @@ fun StatusBarPreview(
                     ) {
                         if (style.outlineOn && style.outlineWidthDp > 0f) {
                             Text(
-                                text = PREVIEW_TEXT,
+                                text = previewText,
                                 color = Color(style.outlineColor),
                                 style = base.copy(drawStyle = Stroke(width = style.outlineWidthDp * density * 2f)),
                                 maxLines = previewMaxLines,
@@ -163,14 +171,14 @@ fun StatusBarPreview(
                             )
                         }
                         if (wordMode) {
-                            val cut = (PREVIEW_TEXT.length * PREVIEW_SUNG_FRACTION).roundToInt()
+                            val cut = (previewText.length * PREVIEW_SUNG_FRACTION).roundToInt()
                             Text(
                                 text = buildAnnotatedString {
                                     withStyle(SpanStyle(color = fill)) {
-                                        append(PREVIEW_TEXT.substring(0, cut))
+                                        append(previewText.substring(0, cut))
                                     }
                                     withStyle(SpanStyle(color = unsung)) {
-                                        append(PREVIEW_TEXT.substring(cut))
+                                        append(previewText.substring(cut))
                                     }
                                 },
                                 style = base,
@@ -180,7 +188,7 @@ fun StatusBarPreview(
                             )
                         } else {
                             Text(
-                                text = PREVIEW_TEXT,
+                                text = previewText,
                                 color = fill,
                                 style = base,
                                 maxLines = previewMaxLines,

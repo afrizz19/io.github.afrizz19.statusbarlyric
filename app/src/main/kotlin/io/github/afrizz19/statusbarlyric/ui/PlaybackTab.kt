@@ -9,7 +9,9 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.afrizz19.statusbarlyric.R
 import io.github.afrizz19.statusbarlyric.prefs.LyricPrefs
 import kotlin.math.roundToInt
 
@@ -19,16 +21,17 @@ fun PlaybackTab(
     onChange: (LyricPrefs.Style) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        GroupHeading("Timing")
+        GroupHeading(stringResource(R.string.section_timing))
         SettingsGroup {
+            val offsetSuffix = when {
+                style.syncOffsetMs > 0 -> stringResource(R.string.sync_offset_earlier)
+                style.syncOffsetMs < 0 -> stringResource(R.string.sync_offset_later)
+                else -> ""
+            }
             val offsetLabel = "${if (style.syncOffsetMs > 0) "+" else ""}${style.syncOffsetMs} ms" +
-                when {
-                    style.syncOffsetMs > 0 -> " (lines show earlier)"
-                    style.syncOffsetMs < 0 -> " (lines show later)"
-                    else -> ""
-                }
+                offsetSuffix
             SliderHeader(
-                title = "Sync offset",
+                title = stringResource(R.string.sync_offset_title),
                 valueLabel = offsetLabel,
                 canReset = style.syncOffsetMs != LyricPrefs.DEF_SYNC_OFFSET,
                 onReset = { onChange(style.copy(syncOffsetMs = LyricPrefs.DEF_SYNC_OFFSET)) },
@@ -45,29 +48,27 @@ fun PlaybackTab(
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                text = "Drag right if the lyric arrives late. Bluetooth headphones usually need " +
-                    "+150 to +300 ms.",
+                text = stringResource(R.string.sync_offset_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
-        GroupHeading("Media & lock screen")
+        GroupHeading(stringResource(R.string.section_media_lock))
         SettingsGroup {
             SwitchRow(
-                title = "Ignore browsers & video apps",
-                subtitle = "Skips web browsers, short-form video apps, and video playback so only " +
-                    "music players trigger lyrics. Turn off to allow web players too.",
+                title = stringResource(R.string.ignore_video_title),
+                subtitle = stringResource(R.string.ignore_video_summary),
                 checked = style.ignoreVideoApps,
                 onCheckedChange = { onChange(style.copy(ignoreVideoApps = it)) },
             )
             OutlinedTextField(
                 value = style.blockedPackagesRaw,
                 onValueChange = { onChange(style.copy(blockedPackagesRaw = it)) },
-                label = { Text("Blocked package names (optional)") },
+                label = { Text(stringResource(R.string.blocked_packages_label)) },
                 placeholder = { Text("com.example.video, org.example.radio") },
                 supportingText = {
-                    Text("Comma-separated Android package IDs to skip even when playing audio.")
+                    Text(stringResource(R.string.blocked_packages_hint))
                 },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -76,30 +77,26 @@ fun PlaybackTab(
             SettingsDivider()
 
             SwitchRow(
-                title = "Disable on lock screen",
-                subtitle = "Keep the regular status bar clock visible while the device is locked.",
+                title = stringResource(R.string.hide_lockscreen_title),
+                subtitle = stringResource(R.string.hide_lockscreen_summary),
                 checked = style.hideOnLockScreen,
                 onCheckedChange = { onChange(style.copy(hideOnLockScreen = it)) },
             )
         }
 
-        GroupHeading("Experimental")
+        GroupHeading(stringResource(R.string.section_experimental))
         SettingsGroup {
             SwitchRow(
-                title = "Show lyrics on Always-on display",
-                subtitle = "Shows the current line on the AOD screen while music plays. Needs " +
-                    "Always-on display turned on in system settings, and a ROM where System UI " +
-                    "draws the AOD (AOSP, Pixel and most custom ROMs). Samsung, MIUI/HyperOS and " +
-                    "ColorOS draw AOD in their own app and are not supported. Line by line only, " +
-                    "and may use a little more battery.",
+                title = stringResource(R.string.aod_title),
+                subtitle = stringResource(R.string.aod_summary),
                 checked = style.aodEnabled,
                 onCheckedChange = { onChange(style.copy(aodEnabled = it)) },
             )
             if (style.aodEnabled) {
                 SettingsDivider()
                 SliderHeader(
-                    title = "AOD lyric position",
-                    valueLabel = "${style.aodPositionPercent}% from the top of the screen",
+                    title = stringResource(R.string.aod_position_title),
+                    valueLabel = stringResource(R.string.aod_position_value, style.aodPositionPercent),
                     canReset = style.aodPositionPercent != LyricPrefs.DEF_AOD_POSITION_PERCENT,
                     onReset = {
                         onChange(style.copy(aodPositionPercent = LyricPrefs.DEF_AOD_POSITION_PERCENT))
@@ -116,8 +113,7 @@ fun PlaybackTab(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    text = "Turn the screen off while music plays to check. If nothing appears, " +
-                        "your ROM likely draws AOD outside System UI; the LSPosed log says which.",
+                    text = stringResource(R.string.aod_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -126,20 +122,16 @@ fun PlaybackTab(
             SettingsDivider()
 
             SwitchRow(
-                title = "Show lyrics in fullscreen landscape",
-                subtitle = "When a fullscreen app such as a game hides the status bar in landscape, " +
-                    "shows the current line in the top-left corner on a dark box. Taps pass " +
-                    "through to the app. It may appear in your screenshots and screen recordings.",
+                title = stringResource(R.string.landscape_title),
+                subtitle = stringResource(R.string.landscape_summary),
                 checked = style.landscapeOverlay,
                 onCheckedChange = { onChange(style.copy(landscapeOverlay = it)) },
             )
             if (style.landscapeOverlay) {
                 SettingsDivider()
                 SwitchRow(
-                    title = "Word by word in landscape",
-                    subtitle = "Each word appears in the box as it is sung. Works on songs with " +
-                        "word-synced lyrics; other songs show the whole line. Independent of the " +
-                        "status bar's lyric mode.",
+                    title = stringResource(R.string.landscape_word_title),
+                    subtitle = stringResource(R.string.landscape_word_summary),
                     checked = style.landscapeWord,
                     onCheckedChange = { onChange(style.copy(landscapeWord = it)) },
                 )

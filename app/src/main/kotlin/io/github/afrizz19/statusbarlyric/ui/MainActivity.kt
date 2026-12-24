@@ -1,9 +1,11 @@
 package io.github.afrizz19.statusbarlyric.ui
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,17 +37,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.afrizz19.statusbarlyric.BuildConfig
+import io.github.afrizz19.statusbarlyric.R
 import io.github.afrizz19.statusbarlyric.StatusBarLyricApp
 import io.github.afrizz19.statusbarlyric.prefs.LyricPrefs
 
-private enum class SettingsTab(val label: String) {
-    APPEARANCE("Appearance"),
-    PLAYBACK("Playback"),
-    SETUP("Setup"),
+private enum class SettingsTab(@StringRes val labelRes: Int) {
+    APPEARANCE(R.string.tab_appearance),
+    PLAYBACK(R.string.tab_playback),
+    SETUP(R.string.tab_setup),
 }
 
 /**
@@ -53,6 +57,10 @@ private enum class SettingsTab(val label: String) {
  * preferences file so SystemUI picks them up within a second without a restart.
  */
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -131,7 +139,7 @@ private fun SettingsScreen() {
                     ),
                     icon = {},
                 ) {
-                    Text(tab.label, maxLines = 1)
+                    Text(stringResource(tab.labelRes), maxLines = 1)
                 }
             }
         }
@@ -171,7 +179,7 @@ private fun TopHeader(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "Status Bar Lyric",
+                text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -198,7 +206,7 @@ private fun TopHeader(
             },
         ) {
             Text(
-                text = if (active) "Active" else "Inactive",
+                text = stringResource(if (active) R.string.status_active else R.string.status_inactive),
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             )
@@ -221,12 +229,12 @@ private fun CompactInactiveBanner(onOpenSetup: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
-                text = "Module not active in LSPosed",
+                text = stringResource(R.string.banner_inactive_title),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "Changes here will not reach System UI yet. Tap to open Setup.",
+                text = stringResource(R.string.banner_inactive_body),
                 style = MaterialTheme.typography.bodySmall,
             )
         }

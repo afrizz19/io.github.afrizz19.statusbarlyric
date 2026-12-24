@@ -1,3 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Status Bar Lyric</string>
+
+    <!-- Header & tabs -->
+    <string name="tab_appearance">Appearance</string>
+    <string name="tab_playback">Playback</string>
+    <string name="tab_setup">Setup</string>
+    <string name="status_active">Active</string>
+    <string name="status_inactive">Inactive</string>
+    <string name="banner_inactive_title">Module not active in LSPosed</string>
+    <string name="banner_inactive_body">Changes here will not reach System UI yet. Tap to open Setup.</string>
+
+    <!-- Shared settings components -->
+    <string name="action_reset">Reset</string>
+    <string name="colour_custom_label">Custom colour</string>
+    <string name="colour_invalid_hex">Enter a valid hex code such as %1$s.</string>
+    <string name="swatch_colour_desc">"%1$s colour"</string>
+    <string name="color_white">White</string>
+    <string name="color_black">Black</string>
+    <string name="color_red">Red</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_yellow">Yellow</string>
+    <string name="color_green">Green</string>
+    <string name="color_cyan">Cyan</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_pink">Pink</string>
+
+    <!-- Appearance tab -->
+    <string name="section_colour_karaoke">Colour &amp; karaoke</string>
+    <string name="lyric_colour">Lyric colour</string>
+    <string name="colour_following_clock">Following the clock colour</string>
+    <string name="colour_follow_clock">Follow the clock colour</string>
+    <string name="colour_applies_hint">Applies within a second. No restart needed.</string>
+    <string name="word_mode_title">Per-word (karaoke)</string>
+    <string name="word_mode_summary">Each word lights up as it is sung when word timings are available. Tracks with line timing only show as a plain line.</string>
+    <string name="word_dim_title">Not-yet-sung colour</string>
+    <string name="word_dim_following">Fading the lyric colour</string>
+    <string name="word_dim_follow">Fade the lyric colour instead</string>
+    <string name="word_dim_amount">Dim amount</string>
+    <string name="word_smooth_title">Smooth sweep</string>
+    <string name="word_smooth_summary">Animates between updates instead of stepping 10x a second. Smoother, but redraws the status bar every frame while a word is sung.</string>
+    <string name="section_layout">Layout</string>
+    <string name="max_width_title">Max width</string>
+    <string name="max_width_value">"%1$d%% of screen width"</string>
+    <string name="max_width_hint">Lower this if a Dynamic Island or punch-hole camera covers the lyrics.</string>
+    <string name="marquee_title">Marquee long lines</string>
+    <string name="marquee_summary">Scroll overflowing lines horizontally instead of wrapping onto two rows.</string>
+    <string name="section_text_effects">Text effects</string>
+    <string name="shadow_title">Shadow</string>
+    <string name="shadow_summary">Adds a drop shadow behind the lyric text for busy wallpapers.</string>
+    <string name="shadow_blur">Blur</string>
+    <string name="shadow_offset_x">Offset X</string>
+    <string name="shadow_offset_y">Offset Y</string>
+    <string name="outline_title">Outline</string>
+    <string name="outline_summary">Draws a stroke around each glyph.</string>
+    <string name="outline_thickness">Thickness</string>
+    <string name="outline_hint">A thick outline on small text can close up the letters.</string>
+
+    <!-- Playback tab -->
+    <string name="section_timing">Timing</string>
+    <string name="sync_offset_title">Sync offset</string>
+    <string name="sync_offset_earlier">" (lines show earlier)"</string>
+    <string name="sync_offset_later">" (lines show later)"</string>
+    <string name="sync_offset_hint">Drag right if the lyric arrives late. Bluetooth headphones usually need +150 to +300 ms.</string>
+    <string name="section_media_lock">Media &amp; lock screen</string>
+    <string name="ignore_video_title">Ignore browsers &amp; video apps</string>
+    <string name="ignore_video_summary">Skips web browsers, short-form video apps, and video playback so only music players trigger lyrics. Turn off to allow web players too.</string>
+    <string name="blocked_packages_label">Blocked package names (optional)</string>
+    <string name="blocked_packages_hint">Comma-separated Android package IDs to skip even when playing audio.</string>
+    <string name="hide_lockscreen_title">Disable on lock screen</string>
+    <string name="hide_lockscreen_summary">Keep the regular status bar clock visible while the device is locked.</string>
+    <string name="section_experimental">Experimental</string>
+    <string name="aod_title">Show lyrics on Always-on display</string>
+    <string name="aod_summary">Shows the current line on the AOD screen while music plays. Needs Always-on display turned on in system settings, and a ROM where System UI draws the AOD (AOSP, Pixel and most custom ROMs). Samsung, MIUI/HyperOS and ColorOS draw AOD in their own app and are not supported. Line by line only, and may use a little more battery.</string>
+    <string name="aod_position_title">AOD lyric position</string>
+    <string name="aod_position_value">"%1$d%% from the top of the screen"</string>
+    <string name="aod_hint">Turn the screen off while music plays to check. If nothing appears, your ROM likely draws AOD outside System UI; the LSPosed log says which.</string>
+    <string name="landscape_title">Show lyrics in fullscreen landscape</string>
+    <string name="landscape_summary">When a fullscreen app such as a game hides the status bar in landscape, shows the current line in the top-left corner on a dark box. Taps pass through to the app. It may appear in your screenshots and screen recordings.</string>
+    <string name="landscape_word_title">Word by word in landscape</string>
+    <string name="landscape_word_summary">Each word appears in the box as it is sung. Works on songs with word-synced lyrics; other songs show the whole line. Independent of the status bar\'s lyric mode.</string>
+
+    <!-- Setup tab -->
+    <string name="section_module_status">Module status</string>
+    <string name="setup_instructions_title">Setup instructions</string>
+    <string name="action_hide">Hide</string>
+    <string name="action_show">Show</string>
+    <string name="guide1_title">Enable in LSPosed</string>
+    <string name="guide1_body">Open LSPosed, go to Modules, enable Status Bar Lyric, and tick System UI in its scope.</string>
+    <string name="guide2_title">Restart SystemUI or reboot</string>
+    <string name="guide2_body">The hook loads when SystemUI starts.</string>
+    <string name="guide3_title">Play a track</string>
+    <string name="guide3_body">Play music in any player (Spotify, YouTube Music, Apple Music, Poweramp, Musicolet, Metrolist, and others). Lyrics replace the clock while playing, and the clock returns when playback pauses or stops.</string>
+    <string name="guide_note">No notification access or companion service is needed. SystemUI reads media sessions directly.</string>
+    <string name="section_language">Language</string>
+    <string name="language_label">App language</string>
+    <string name="language_system">Follow system</string>
+    <string name="language_zh">简体中文</string>
+    <string name="language_en">English</string>
+    <string name="section_updates">Updates</string>
+    <string name="status_active_title">LSPosed hook active</string>
+    <string name="status_inactive_title">Module not active</string>
+    <string name="status_active_body">Settings are shared with System UI and apply within a second without restarting.</string>
+    <string name="status_inactive_body">LSPosed is not sharing this app\'s settings with System UI, so changes here will not affect the status bar. Enable this module in LSPosed (scope: System UI), reboot, then reopen the app. If an older copy is installed, disable and uninstall it.</string>
+    <string name="updates_installed">"Installed: v%1$s (build %2$d)"</string>
+    <string name="updates_checking">Checking GitHub Releases...</string>
+    <string name="updates_idle_hint">Check GitHub Releases to see if a newer APK is published.</string>
+    <string name="updates_available">"Update available: v%1$s. Open the download link in your browser to install the signed release APK."</string>
+    <string name="updates_uptodate">Up to date. Latest published release is v%1$s.</string>
+    <string name="updates_no_releases">No published releases found on GitHub yet.</string>
+    <string name="updates_failed">"Could not check updates: %1$s. Check your internet connection and try again."</string>
+    <string name="action_download_version">Download v%1$s</string>
+    <string name="action_release_notes">Release notes</string>
+    <string name="action_check_again">Check again</string>
+    <string name="action_checking">Checking...</string>
+    <string name="action_retry_check">Retry check</string>
+    <string name="action_check_updates">Check for updates</string>
+    <string name="action_github_releases">GitHub Releases</string>
+    <string name="footer_made_by">Made by %1$s</string>
+    <string name="footer_github_profile">GitHub profile</string>
+    <string name="footer_source">Source code</string>
+    <string name="footer_kofi">Support on Ko-fi</string>
+    <string name="footer_note">Free and open source. Tips help keep it maintained.</string>
+    <string name="footer_version">v%1$s (GPL-3.0)</string>
+
+    <!-- Status bar preview -->
+    <string name="preview_title">Status bar preview</string>
+    <string name="preview_replay">Replay</string>
+    <string name="preview_dark_bar">Dark bar</string>
+    <string name="preview_light_bar">Light bar</string>
+    <string name="preview_sample">It\'s a cruel summer, killing me slow</string>
 </resources>
