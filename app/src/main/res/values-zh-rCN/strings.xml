@@ -88,7 +88,7 @@
     <string name="action_hide">收起</string>
     <string name="action_show">展开</string>
     <string name="guide1_title">在 LSPosed 中启用</string>
-    <string name="guide1_body">打开 LSPosed，进入「模块」，启用 Status Bar Lyric，并在作用范围里勾选「系统界面」。</string>
+    <string name="guide1_body">打开 LSPosed，进入「模块」，启用「状态栏歌词」（Status Bar Lyric），并在作用范围里勾选「系统界面」。</string>
     <string name="guide2_title">重启系统界面或重启手机</string>
     <string name="guide2_body">钩子在系统界面启动时加载。</string>
     <string name="guide3_title">播放歌曲</string>
