@@ -73,7 +73,9 @@
     <string name="hide_lockscreen_summary">Keep the regular status bar clock visible while the device is locked.</string>
     <string name="section_experimental">Experimental</string>
     <string name="aod_title">Show lyrics on Always-on display</string>
-    <string name="aod_summary">Shows the current line on the AOD screen while music plays. Needs Always-on display turned on in system settings, and a ROM where System UI draws the AOD (AOSP, Pixel and most custom ROMs). Samsung, MIUI/HyperOS and ColorOS draw AOD in their own app and are not supported. Line by line only, and may use a little more battery.</string>
+    <string name="aod_summary">Shows the current line on the AOD screen while music plays. Needs Always-on display turned on in system settings, and a ROM where System UI draws the AOD (AOSP, Pixel and most custom ROMs). Samsung, MIUI/HyperOS and ColorOS draw AOD in their own app and are not supported. May use a little more battery.</string>
+    <string name="aod_word_title">Word by word on AOD</string>
+    <string name="aod_word_summary">Each word appears as it is sung. Works on songs with word-synced lyrics; other songs show the whole line. Independent of the status bar\'s lyric mode; redraws more often and may use slightly more battery.</string>
     <string name="aod_position_title">AOD lyric position</string>
     <string name="aod_position_value">"%1$d%% from the top of the screen"</string>
     <string name="aod_hint">Turn the screen off while music plays to check. If nothing appears, your ROM likely draws AOD outside System UI; the LSPosed log says which.</string>

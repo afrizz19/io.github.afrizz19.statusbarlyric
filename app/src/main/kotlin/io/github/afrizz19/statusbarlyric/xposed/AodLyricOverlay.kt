@@ -1,6 +1,7 @@
 package io.github.afrizz19.statusbarlyric.xposed
 
 import android.content.Context
+import android.graphics.text.LineBreaker
 import android.hardware.display.DisplayManager
 import android.text.TextUtils
 import android.util.Log
@@ -11,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
+import io.github.afrizz19.statusbarlyric.api.TimedWord
 import io.github.afrizz19.statusbarlyric.prefs.LyricPrefs
 import java.lang.ref.WeakReference
 
@@ -23,9 +25,10 @@ import java.lang.ref.WeakReference
  * [TextView] as the top-most child of that window's root and shows it only while the
  * display is dozing.
  *
- * To stay friendly to an OLED panel and the battery on AOD: whole lines only (no karaoke
- * sweep, no animation), a redraw only when the line changes, a softer white, and a small
- * position shift every [AodPolicy.BURN_IN_SHIFT_MS].
+ * To stay friendly to an OLED panel and the battery on AOD: whole lines by default (or an
+ * optional stepped word-by-word reveal with no smooth sweep animation), a redraw only when
+ * the visible text changes, a softer white, and a small position shift every
+ * [AodPolicy.BURN_IN_SHIFT_MS].
  *
  * Only works where SystemUI itself draws the AOD (AOSP, Pixel and most custom ROMs). OEM
  * AOD apps (Samsung, MIUI/HyperOS, ColorOS) draw it in a separate app this never sees.
@@ -60,8 +63,11 @@ internal object AodLyricOverlay {
     private var loggedMissingShade = false
     private var loggedLookupError = false
     private var shownText: String? = null
+    /** Characters of [shownText] currently visible (word-by-word reveal). */
+    private var shownChars = -1
     private var shiftStep = 0L
-    private var lastShiftMs = 0L
+    /** Null until the first show; kept across brief hides so word-by-word gaps don't reset the shift timer. */
+    private var lastShiftMs: Long? = null
 
     fun init(context: Context) {
         if (displayManager != null) return
@@ -83,23 +89,45 @@ internal object AodLyricOverlay {
         return dozing
     }
 
-    /** Shows [text] on AOD, or hides the AOD lyric when null. */
-    fun update(text: String?, style: LyricPrefs.Style, nowMs: Long) {
+    /**
+     * Shows [text] on AOD, or hides the AOD lyric when null. With word-by-word on, only
+     * the words of [words] that have started by [positionMs] are visible.
+     */
+    fun update(
+        text: String?,
+        words: List<TimedWord>?,
+        positionMs: Long,
+        style: LyricPrefs.Style,
+        nowMs: Long,
+    ) {
         if (text == null) {
             hide()
             return
         }
         val v = ensureView(nowMs) ?: return
 
-        if (text != shownText) {
+        val chars = if (style.aodWord) {
+            AodPolicy.revealedChars(text, words, positionMs)
+        } else {
+            text.length
+        }
+        if (chars == 0) {
+            // Nothing sung yet: stay blank until the first word starts.
+            hide()
+            return
+        }
+        if (text != shownText || chars != shownChars) {
             shownText = text
-            v.text = text
+            shownChars = chars
+            v.text = WordReveal.revealed(text, chars)
         }
         if (v.visibility != View.VISIBLE) {
             v.visibility = View.VISIBLE
-            lastShiftMs = nowMs
         }
-        if (nowMs - lastShiftMs >= AodPolicy.BURN_IN_SHIFT_MS) {
+        val lastShift = lastShiftMs
+        if (lastShift == null) {
+            lastShiftMs = nowMs
+        } else if (AodPolicy.isDue(nowMs, lastShift, AodPolicy.BURN_IN_SHIFT_MS)) {
             lastShiftMs = nowMs
             shiftStep++
         }
@@ -107,9 +135,10 @@ internal object AodLyricOverlay {
     }
 
     fun hide() {
+        shownText = null
+        shownChars = -1
         val v = viewRef?.get() ?: return
         if (v.visibility != View.GONE) v.visibility = View.GONE
-        shownText = null
     }
 
     private fun position(v: TextView, positionPercent: Int) {
@@ -133,6 +162,7 @@ internal object AodLyricOverlay {
         viewRef?.get()?.let { if (it.isAttachedToWindow) return it }
         viewRef = null
         shownText = null
+        shownChars = -1
 
         if (!AodPolicy.isDue(nowMs, lastFindAttemptMs, FIND_RETRY_MS)) return null
         lastFindAttemptMs = nowMs
@@ -175,6 +205,8 @@ internal object AodLyricOverlay {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, TEXT_SIZE_SP)
         maxLines = 2
         ellipsize = TextUtils.TruncateAt.END
+        // Greedy line breaks, so they don't shift as the word-by-word reveal changes spans.
+        breakStrategy = LineBreaker.BREAK_STRATEGY_SIMPLE
         val side = (SIDE_PADDING_DP * resources.displayMetrics.density).toInt()
         setPadding(side, 0, side, 0)
         isClickable = false

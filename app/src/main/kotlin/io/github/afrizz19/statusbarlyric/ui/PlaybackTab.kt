@@ -94,6 +94,13 @@ fun PlaybackTab(
             )
             if (style.aodEnabled) {
                 SettingsDivider()
+                SwitchRow(
+                    title = stringResource(R.string.aod_word_title),
+                    subtitle = stringResource(R.string.aod_word_summary),
+                    checked = style.aodWord,
+                    onCheckedChange = { onChange(style.copy(aodWord = it)) },
+                )
+                SettingsDivider()
                 SliderHeader(
                     title = stringResource(R.string.aod_position_title),
                     valueLabel = stringResource(R.string.aod_position_value, style.aodPositionPercent),

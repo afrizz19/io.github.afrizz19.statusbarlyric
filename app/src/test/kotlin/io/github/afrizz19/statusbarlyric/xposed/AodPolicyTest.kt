@@ -1,6 +1,7 @@
 package io.github.afrizz19.statusbarlyric.xposed
 
 import android.view.Display
+import io.github.afrizz19.statusbarlyric.api.TimedWord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -79,5 +80,31 @@ class AodPolicyTest {
         assertEquals(1600, AodPolicy.topPx(parentHeight = 2000, viewHeight = 400, positionPercent = 99, dyPx = 30))
         // A view taller than the screen is pinned to the top rather than producing a bad range.
         assertEquals(0, AodPolicy.topPx(parentHeight = 300, viewHeight = 400, positionPercent = 50, dyPx = 0))
+    }
+
+    private val words = listOf(
+        TimedWord("Hello ", startMs = 1_000, endMs = 1_400),
+        TimedWord("bright ", startMs = 1_500, endMs = 1_900),
+        TimedWord("world", startMs = 2_000, endMs = 2_600),
+    )
+    private val line = "Hello bright world"
+
+    @Test
+    fun `word-by-word reveals each word whole once it starts`() {
+        assertEquals(0, AodPolicy.revealedChars(line, words, positionMs = 999))
+        assertEquals("Hello ".length, AodPolicy.revealedChars(line, words, positionMs = 1_000))
+        assertEquals("Hello ".length, AodPolicy.revealedChars(line, words, positionMs = 1_450))
+        assertEquals("Hello bright ".length, AodPolicy.revealedChars(line, words, positionMs = 1_500))
+        assertEquals(line.length, AodPolicy.revealedChars(line, words, positionMs = 2_000))
+        assertEquals(line.length, AodPolicy.revealedChars(line, words, positionMs = 9_000))
+    }
+
+    @Test
+    fun `word-by-word shows the whole line without trustworthy word data`() {
+        assertEquals(line.length, AodPolicy.revealedChars(line, null, positionMs = 0))
+        assertEquals(line.length, AodPolicy.revealedChars(line, emptyList(), positionMs = 0))
+        val other = listOf(TimedWord("Goodbye ", 1_000, 1_400))
+        assertEquals(line.length, AodPolicy.revealedChars(line, other, positionMs = 0))
+        assertEquals(line.length, AodPolicy.revealedChars(line, words.take(2), positionMs = 0))
     }
 }

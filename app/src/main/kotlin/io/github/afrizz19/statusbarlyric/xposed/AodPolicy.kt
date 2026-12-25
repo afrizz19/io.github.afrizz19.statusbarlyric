@@ -1,6 +1,7 @@
 package io.github.afrizz19.statusbarlyric.xposed
 
 import android.view.Display
+import io.github.afrizz19.statusbarlyric.api.TimedWord
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -36,6 +37,17 @@ internal object AodPolicy {
     /** The text to show on AOD, or null to hide it. */
     fun aodText(enabled: Boolean, dozing: Boolean, line: String?): String? =
         if (enabled && dozing) line?.takeIf { it.isNotBlank() } else null
+
+    /**
+     * Word-by-word reveal: how many characters of [text], from the start, to show at
+     * [positionMs]. Each word appears whole as soon as it starts and the rest of the line
+     * stays hidden, so 0 means nothing has been sung yet.
+     *
+     * Falls back to the whole line when there is no word data, or when the word texts
+     * don't join back into [text] (so the offsets can't be trusted).
+     */
+    fun revealedChars(text: String, words: List<TimedWord>?, positionMs: Long): Int =
+        WordReveal.revealedChars(text, words, positionMs)
 
     /**
      * Burn-in offset for shift number [step]: walks [BURN_IN_STEPS] points of an ellipse

@@ -64,6 +64,9 @@ object LyricPrefs {
     /** Vertical centre of the AOD lyric, as a percentage of screen height from the top. */
     const val KEY_AOD_POSITION_PERCENT = "aod_position_percent"
 
+    /** EXPERIMENTAL: on AOD, reveal each word only as it is sung. */
+    const val KEY_AOD_WORD = "aod_word_enabled"
+
     /** EXPERIMENTAL: in landscape with the status bar hidden, show the line top-left over apps. */
     const val KEY_LANDSCAPE_OVERLAY = "landscape_overlay_enabled"
     /** EXPERIMENTAL: in that landscape box, reveal each word only as it is sung. */
@@ -198,6 +201,7 @@ object LyricPrefs {
         val blockedPackagesRaw: String = "",
         val aodEnabled: Boolean = false,
         val aodPositionPercent: Int = DEF_AOD_POSITION_PERCENT,
+        val aodWord: Boolean = false,
         val landscapeOverlay: Boolean = false,
         val landscapeWord: Boolean = false,
     ) {
@@ -224,11 +228,21 @@ object LyricPrefs {
                 blockedPackagesRaw = "",
                 aodEnabled = false,
                 aodPositionPercent = DEF_AOD_POSITION_PERCENT,
+                aodWord = false,
                 landscapeOverlay = false,
                 landscapeWord = false,
             )
         }
     }
+
+    /**
+     * Whether any enabled surface needs word-level timings: the status bar's karaoke mode,
+     * AOD word-by-word reveal, or the landscape box's word-by-word reveal.
+     */
+    fun wantsWordSync(style: Style): Boolean =
+        style.mode == MODE_WORD ||
+            (style.aodEnabled && style.aodWord) ||
+            (style.landscapeOverlay && style.landscapeWord)
 
     fun clampMaxWidthPercent(percent: Int): Int =
         percent.coerceIn(MAX_WIDTH_PERCENT_MIN, MAX_WIDTH_PERCENT_MAX)
@@ -276,6 +290,7 @@ object LyricPrefs {
         aodPositionPercent = clampAodPositionPercent(
             prefs.getInt(KEY_AOD_POSITION_PERCENT, DEF_AOD_POSITION_PERCENT)
         ),
+        aodWord = prefs.getBoolean(KEY_AOD_WORD, false),
         landscapeOverlay = prefs.getBoolean(KEY_LANDSCAPE_OVERLAY, false),
         landscapeWord = prefs.getBoolean(KEY_LANDSCAPE_WORD, false),
     )
@@ -303,6 +318,7 @@ object LyricPrefs {
             putString(KEY_BLOCKED_PACKAGES, style.blockedPackagesRaw)
             putBoolean(KEY_AOD_ENABLED, style.aodEnabled)
             putInt(KEY_AOD_POSITION_PERCENT, clampAodPositionPercent(style.aodPositionPercent))
+            putBoolean(KEY_AOD_WORD, style.aodWord)
             putBoolean(KEY_LANDSCAPE_OVERLAY, style.landscapeOverlay)
             putBoolean(KEY_LANDSCAPE_WORD, style.landscapeWord)
         }

@@ -299,7 +299,13 @@ object LyricController {
             render(null)
             clearWordProgressOnSlots()
         }
-        AodLyricOverlay.update(AodPolicy.aodText(style.aodEnabled, aodActive, text), style, now)
+        AodLyricOverlay.update(
+            text = AodPolicy.aodText(style.aodEnabled, aodActive, text),
+            words = active?.words,
+            positionMs = pos,
+            style = style,
+            nowMs = now,
+        )
         LandscapeLyricOverlay.update(
             line = text,
             words = active?.words,
@@ -310,11 +316,11 @@ object LyricController {
     }
 
     /**
-     * Whether to ask providers for word timings: for the status bar's word mode, and for the
-     * landscape box's word-by-word reveal.
+     * Whether to ask providers for word timings: for the status bar's word mode, or for the
+     * AOD / landscape word-by-word reveals.
      */
     private fun wantsWordSync(style: LyricPrefs.Style): Boolean =
-        style.mode == LyricPrefs.MODE_WORD || (style.landscapeOverlay && style.landscapeWord)
+        LyricPrefs.wantsWordSync(style)
 
     /** Hides the AOD and landscape lyrics, which live outside the status bar slots. */
     private fun hideExtraLyrics() {
