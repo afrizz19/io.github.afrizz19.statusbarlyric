@@ -22,7 +22,7 @@
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue?style=for-the-badge)](#license)
 [![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/afrizz19)
 
-[**Download**](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/releases/latest) · [**Features**](#features) · [**Screenshots**](#screenshots) · [**Setup**](#setup) · [**Tested Devices**](#tested-devices--roms) · [**Xposed Repo**](https://github.com/Xposed-Modules-Repo/io.github.afrizz19.statusbarlyric) · [**Report a bug**](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/issues/new) · [**Support**](#support)
+[**Download**](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/releases/latest) · [**Features**](#features) · [**Screenshots**](#screenshots) · [**Setup**](#setup) · [**Tested Devices**](#tested-devices--roms) · [**Xposed Repo**](https://github.com/Xposed-Modules-Repo/io.github.afrizz19.statusbarlyric) · [**Report a bug**](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/issues/new/choose) · [**Support**](#support)
 
 </div>
 
@@ -109,7 +109,7 @@ lrclibBaseUrl=https://your-lrclib-mirror.example.com
 | Xiaomi Redmi Note 11 Pro 4G (`2201116SG`) | Android 16 & 17 (AOSP / Compose clock) | Vector / LSPosed (API 101+) | Verified |
 | AOSP / Pixel-based ROMs | Android 11 – 16 | LSPosed (API 93 & 101+) | Supported |
 
-Using it on another device or custom ROM? [Share your result in an issue](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/issues/new) to help expand this list.
+Using it on another device or custom ROM? [Share your result in an issue](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/issues/new/choose) to help expand this list.
 
 ---
 
@@ -211,7 +211,7 @@ Keep signing with the **same key** across releases so Android allows in-place up
 
 ## Contributing & bug reports
 
-This project is under active development and pull requests are welcome. If you run into a bug or ROM quirk, [open an issue](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/issues/new) with:
+This project is under active development and pull requests are welcome. If you run into a bug or ROM quirk, [open an issue](https://github.com/afrizz19/io.github.afrizz19.statusbarlyric/issues/new/choose) with:
 
 - **Bugs:** lyrics out of sync, the clock not restoring, or SystemUI crashes (include your LSPosed/Vector log and which player you used)
 - **ROM compatibility:** device model, ROM name, and Android version

@@ -1,0 +1,47 @@
+name: Device or ROM result
+description: Tell others whether it works on your device
+title: "[Device] "
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      placeholder: Redmi Note 11 Pro (2201116SG)
+    validations:
+      required: true
+  - type: input
+    id: rom
+    attributes:
+      label: ROM and Android version
+    validations:
+      required: true
+  - type: input
+    id: framework
+    attributes:
+      label: Framework and version
+      placeholder: LSPosed or Vector, with its version number
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Status Bar Lyric version
+      description: Shown in the Setup tab.
+      placeholder: 1.3.0
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Does it work?
+      options:
+        - Everything I tried works
+        - Partly
+        - It doesn't work
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: What works and what doesn't, for example Always-on display or fullscreen landscape.
