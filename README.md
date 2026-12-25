@@ -42,7 +42,7 @@
 | **Custom max width** | Adjustable **20% to 80%** screen width cap for Dynamic Islands and camera cutouts |
 | **Disable on lock screen** | Keeps the regular status bar clock visible while the device is locked |
 | **Lyrics in fullscreen landscape** *(experimental)* | When a fullscreen app such as a game hides the status bar in landscape, shows the current line in the top-left corner on a semi-transparent box. Taps pass through to the app, and it steps aside while you pull down the notification shade. Optionally word by word, with each word appearing as it is sung. Off by default; turn it on under **Playback → Experimental** |
-| **Lyrics on Always-on display** *(experimental)* | Shows the current line on the AOD screen, line by line, with an adjustable position and a small burn-in shift every minute. Off by default; turn it on under **Playback → Experimental** |
+| **Lyrics on Always-on display** *(experimental)* | Shows the current line on the AOD screen, with an adjustable position and a small burn-in shift every minute. Optionally word by word, with each word appearing as it is sung. Off by default; turn it on under **Playback → Experimental** |
 | **Material You settings UI** | Automatic light and dark theme with Android 12+ dynamic color, pinned live status-bar preview (with Dark/Light bar toggle), and Appearance / Playback / Setup tabs |
 | **Full text styling** | Clock-following or custom `#RRGGBB` / `#AARRGGBB` colour, drop shadow, and outline |
 | **Sync offset** | `-1500 ms` to `+1500 ms` (50 ms steps) for Bluetooth or audio pipeline latency |
@@ -118,7 +118,7 @@ Using it on another device or custom ROM? [Share your result in an issue](https:
 - **Position accuracy:** Position is extrapolated between `PlaybackState` samples assuming steady playback speed.
 - **Unsynced tracks:** If no provider has synced lyrics, or the track is instrumental, no lyric is shown.
 - **BetterLyrics uncached tracks:** BetterLyrics serves cached tracks publicly without an API key, while uncached lookups return HTTP 401, which counts as "no lyrics here", and the next provider is used.
-- **Always-on display (experimental):** Works only where System UI draws the AOD (AOSP, Pixel and most custom ROMs). Samsung, MIUI/HyperOS and ColorOS draw AOD in a separate app and are not supported. On some displays the AOD only refreshes occasionally, so a line can change late.
+- **Always-on display (experimental):** Works only where System UI draws the AOD (AOSP, Pixel and most custom ROMs). Samsung, MIUI/HyperOS and ColorOS draw AOD in a separate app and are not supported. On some displays the AOD only refreshes occasionally, so a line or word can appear late.
 - **Fullscreen landscape lyrics (experimental):** The box is a System UI overlay, so it also shows up in screenshots and screen recordings taken while it is visible.
 - **ROM compatibility:** The hook targets `com.android.systemui.statusbar.policy.Clock` and `com.android.systemui.statusbar.views.Clock`. Heavily customized ROMs may need another class added to `ClockInjector.CLOCK_CLASSES`.
 

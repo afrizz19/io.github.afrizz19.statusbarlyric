@@ -3,16 +3,12 @@ package io.github.afrizz19.statusbarlyric.xposed
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
-import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.graphics.text.LineBreaker
 import android.hardware.display.DisplayManager
 import android.os.SystemClock
-import android.text.SpannableString
-import android.text.Spanned
 import android.text.TextUtils
-import android.text.style.ForegroundColorSpan
 import android.util.Log
 import android.util.TypedValue
 import android.view.Display
@@ -143,26 +139,9 @@ internal object LandscapeLyricOverlay {
         if (text != shownText || chars != shownChars) {
             shownText = text
             shownChars = chars
-            b.text = revealed(text, chars)
+            b.text = WordReveal.revealed(text, chars)
         }
         if (b.visibility != View.VISIBLE) b.visibility = View.VISIBLE
-    }
-
-    /**
-     * [text] with everything after the first [chars] characters drawn transparent: the
-     * hidden words keep their place, so the box keeps its size and the words don't move
-     * as more of the line appears.
-     */
-    private fun revealed(text: String, chars: Int): CharSequence {
-        if (chars >= text.length) return text
-        return SpannableString(text).apply {
-            setSpan(
-                ForegroundColorSpan(Color.TRANSPARENT),
-                chars,
-                text.length,
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-            )
-        }
     }
 
     fun hide() {

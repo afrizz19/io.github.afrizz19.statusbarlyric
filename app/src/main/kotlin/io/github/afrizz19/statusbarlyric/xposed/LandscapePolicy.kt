@@ -93,16 +93,6 @@ internal object LandscapePolicy {
      * Falls back to the whole line when there is no word data, or when the word texts
      * don't join back into [text] (so the offsets can't be trusted).
      */
-    fun revealedChars(text: String, words: List<TimedWord>?, positionMs: Long): Int {
-        if (words.isNullOrEmpty()) return text.length
-        var total = 0
-        var revealed = 0
-        for (w in words) {
-            if (!text.startsWith(w.word, total)) return text.length
-            total += w.word.length
-            if (w.startMs <= positionMs) revealed = total
-        }
-        if (total != text.length) return text.length
-        return revealed
-    }
+    fun revealedChars(text: String, words: List<TimedWord>?, positionMs: Long): Int =
+        WordReveal.revealedChars(text, words, positionMs)
 }

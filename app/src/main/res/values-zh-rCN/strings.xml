@@ -73,7 +73,9 @@
     <string name="hide_lockscreen_summary">锁屏时保持显示普通状态栏时钟。</string>
     <string name="section_experimental">实验功能</string>
     <string name="aod_title">在息屏显示（AOD）上显示歌词</string>
-    <string name="aod_summary">播放音乐时在 AOD 上显示当前歌词。需要系统设置里开启息屏显示，且系统界面自己绘制 AOD（AOSP、Pixel 和大多数类原生 ROM）。三星、MIUI/澎湃 OS 和 ColorOS 由自家应用绘制 AOD，不支持。仅支持逐行显示，可能会多耗一点电。</string>
+    <string name="aod_summary">播放音乐时在 AOD 上显示当前歌词。需要系统设置里开启息屏显示，且系统界面自己绘制 AOD（AOSP、Pixel 和大多数类原生 ROM）。三星、MIUI/澎湃 OS 和 ColorOS 由自家应用绘制 AOD，不支持。可能会多耗一点电。</string>
+    <string name="aod_word_title">AOD 逐字显示</string>
+    <string name="aod_word_summary">每个字在唱到时才出现。仅对支持逐字歌词的歌曲有效，其他歌曲显示整行。与状态栏的歌词模式互不影响；重绘更频繁，可能会略微增加耗电。</string>
     <string name="aod_position_title">AOD 歌词位置</string>
     <string name="aod_position_value">"距屏幕顶部 %1$d%%"</string>
     <string name="aod_hint">播放音乐时熄屏即可查看。如果没有显示，通常是你的 ROM 在系统界面之外绘制 AOD，LSPosed 日志里会写明。</string>

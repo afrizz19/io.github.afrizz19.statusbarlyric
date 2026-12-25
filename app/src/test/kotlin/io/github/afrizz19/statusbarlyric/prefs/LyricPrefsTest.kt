@@ -73,6 +73,32 @@ class LyricPrefsTest {
     }
 
     @Test
+    fun `AOD word-by-word is off by default and round-trips`() {
+        assertFalse(LyricPrefs.Style.DEFAULT.aodWord)
+
+        val prefs = InMemorySharedPreferences()
+        LyricPrefs.save(prefs, LyricPrefs.Style.DEFAULT.copy(aodWord = true))
+        assertTrue(LyricPrefs.style(prefs).aodWord)
+    }
+
+    @Test
+    fun `wantsWordSync requires status bar word mode or an enabled overlay with word mode`() {
+        val base = LyricPrefs.Style.DEFAULT
+        assertFalse(LyricPrefs.wantsWordSync(base))
+        assertTrue(LyricPrefs.wantsWordSync(base.copy(mode = LyricPrefs.MODE_WORD)))
+
+        // AOD word mode only requests word timings while AOD lyrics themselves are enabled.
+        assertFalse(LyricPrefs.wantsWordSync(base.copy(aodEnabled = false, aodWord = true)))
+        assertFalse(LyricPrefs.wantsWordSync(base.copy(aodEnabled = true, aodWord = false)))
+        assertTrue(LyricPrefs.wantsWordSync(base.copy(aodEnabled = true, aodWord = true)))
+
+        // Landscape word mode only requests word timings while the landscape overlay is enabled.
+        assertFalse(LyricPrefs.wantsWordSync(base.copy(landscapeOverlay = false, landscapeWord = true)))
+        assertFalse(LyricPrefs.wantsWordSync(base.copy(landscapeOverlay = true, landscapeWord = false)))
+        assertTrue(LyricPrefs.wantsWordSync(base.copy(landscapeOverlay = true, landscapeWord = true)))
+    }
+
+    @Test
     fun `landscape overlay is off by default and round-trips`() {
         assertFalse(LyricPrefs.Style.DEFAULT.landscapeOverlay)
 
