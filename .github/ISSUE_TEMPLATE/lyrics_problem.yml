@@ -1,0 +1,51 @@
+name: Missing or wrong lyrics
+description: One song has no lyrics, the wrong lyrics or bad timing
+body:
+  - type: input
+    id: title
+    attributes:
+      label: Song title
+    validations:
+      required: true
+  - type: input
+    id: artist
+    attributes:
+      label: Artist
+    validations:
+      required: true
+  - type: input
+    id: album
+    attributes:
+      label: Album or link to the song
+  - type: dropdown
+    id: problem
+    attributes:
+      label: What is wrong?
+      options:
+        - No lyrics are shown
+        - Lyrics of another song are shown
+        - Lyrics are too early or too late
+        - Lyrics aren't word by word
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: player
+    attributes:
+      label: Music player
+      placeholder: Spotify
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Status Bar Lyric version
+      description: Shown in the Setup tab.
+      placeholder: 1.3.0
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else?
+      description: For timing problems, say roughly how far off the lyrics are and whether you use Bluetooth.
